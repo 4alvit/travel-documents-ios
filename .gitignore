@@ -12,3 +12,4 @@ xcuserdata/
 *.p12
 *.log
 A*S.md
+__pycache__/
