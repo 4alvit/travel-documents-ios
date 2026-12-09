@@ -206,8 +206,21 @@ final class PrivacySupportUITests: XCTestCase {
             try require(sheet.frame.insetBy(dx: -1, dy: -1).contains(cancel.frame),
                         app: app, "Cancel is clipped outside the confirmation toolbar")
             attach(app, name: kind + " confirmation actions — Open intentionally not tapped")
+            let expectedCancellations = index + 1
             cancel.tap()
+            if !sheet.waitForNonExistence(timeout: 5),
+               cancellationCount(in: app) == expectedCancellations - 1 {
+                // The simulator occasionally drops the synthesized touch before
+                // SwiftUI receives it. The cancellation diagnostic proves the
+                // button action never ran, so re-send the same action once. An
+                // action that ran but left the sheet up is a real failure and is
+                // not retried.
+                attach(app, name: kind + " cancel tap was not delivered")
+                cancel.tap()
+            }
             try require(sheet.waitForNonExistence(timeout: 5), app: app, "Cancel did not dismiss " + kind)
+            try require(cancellationCount(in: app) == expectedCancellations,
+                        app: app, "Cancel action was not delivered for " + kind)
             try require(!destination.exists && app.state == .runningForeground,
                         app: app, "Confirmation remained or app left foreground after Cancel")
             try require(app.navigationBars[copy.title].exists,
@@ -852,6 +865,15 @@ final class PrivacySupportUITests: XCTestCase {
         hierarchy.name = "\(name) — accessibility hierarchy"
         hierarchy.lifetime = .keepAlways
         add(hierarchy)
+    }
+
+    private func cancellationCount(in app: XCUIApplication) -> Int? {
+        let content = app.collectionViews.matching(identifier: "privacySupport.content")
+        guard content.count == 1,
+              let value = content.element(boundBy: 0).value as? String,
+              let range = value.range(of: #"cancellations=[0-9]{1,10}"#, options: .regularExpression)
+        else { return nil }
+        return Int(value[range].dropFirst("cancellations=".count))
     }
 
     private func guidanceDiagnosticValue(_ query: XCUIElementQuery) -> String {
