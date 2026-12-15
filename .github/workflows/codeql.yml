@@ -22,7 +22,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/security-scan.yml@2cdf603f9933740252f038af4218c2a2547aa6a3 # main
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/security-scan.yml@ce02fff623060ca402df0bef0e1f7dbc179b91ac # main
     with:
       languages: python,actions
       run-codeql: true
@@ -48,7 +48,7 @@ jobs:
           test "$(uname -m)" = x86_64
           test "$(xcodebuild -version)" = $'Xcode 26.2\nBuild version 17C52'
       - name: Initialize Swift analysis
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
@@ -61,6 +61,6 @@ jobs:
           ENABLE_CODE_COVERAGE=NO DEPLOYMENT_POSTPROCESSING=YES
           STRIP_INSTALLED_PRODUCT=YES build
       - name: Analyze Swift
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:swift
