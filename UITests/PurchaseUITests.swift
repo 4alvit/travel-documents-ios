@@ -55,7 +55,7 @@ final class PurchaseUITests: XCTestCase {
                 timeout: hostedCoreTiming ? .seconds(120) : .seconds(15)
             ) else {
                 attachDiagnostics(app: app, springboard: springboard, name: "No Xcode payment sheet appeared")
-                throw PurchaseTestError(message: "No Xcode payment sheet appeared")
+                throw PurchaseTestError(message: "No Xcode payment sheet appeared — " + missingSheetState(app))
             }
         } catch {
             // A complete, allowlisted value avoids debugDescription truncation.
@@ -300,6 +300,25 @@ final class PurchaseUITests: XCTestCase {
             "purchase-session observationOnly=true point=\(point.rawValue) disableDialogs=\(session.disableDialogs) askToBuyEnabled=\(session.askToBuyEnabled) interruptedPurchasesEnabled=\(session.interruptedPurchasesEnabled)",
             name: "Cancellation session settings"
         )
+    }
+
+    /// Names the state the app reached when the system payment sheet never appeared.
+    ///
+    /// The retained accessibility trees for this failure differ: one showed the
+    /// purchase still awaiting the sheet, the other the app's own "Purchase not
+    /// completed" alert carrying a StoreKit error. Recording which one this run saw
+    /// turns a silent fifteen-second wait into a diagnosis, and changes no
+    /// assertion, deadline or predicate.
+    private func missingSheetState(_ app: XCUIApplication) -> String {
+        let observed = purchaseAppState(app, diagnostics: true).diagnostic
+        let alert = app.alerts.firstMatch
+        guard alert.exists else { return "app=\(observed) alert=none" }
+        for text in alert.staticTexts.allElementsBoundByIndex {
+            if let found = text.label.range(of: "purchase-diagnostic ") {
+                return "app=\(observed) alert=present " + String(text.label[found.lowerBound...].prefix(160))
+            }
+        }
+        return "app=\(observed) alert=present"
     }
 
     private func recordFullPurchaseState(_ app: XCUIApplication) {
