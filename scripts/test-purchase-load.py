@@ -599,6 +599,11 @@ struct SheetInstant: Comparable {
     enum Point { case missingSheet }
     func recordCancellationSessionSettings(_ session: Int, point: Point) { observations += 1 }
     func recordFullPurchaseState(_ app: XCUIApplication) { observations += 1 }
+    // The real helper reads live accessibility; a stub app has no purchase.state
+    // element and no alert, so this is the value its own branches produce.
+    func missingSheetState(_ app: XCUIApplication) -> String {
+        "app=unknown-missing-or-ambiguous alert=none"
+    }
     func attachDiagnostics(app: XCUIApplication, springboard: XCUIApplication, name: String) {
         diagnosticNames.append(name)
     }
@@ -738,7 +743,7 @@ class SystemSheetObservationTests(unittest.TestCase):
         self.assertEqual(hosted['elapsed'], 79.3)
         self.assertEqual(hosted['diagnostics'], [])
         ordinary = self.invoke('delayed', None)
-        self.assertEqual(ordinary['result'], 'No Xcode payment sheet appeared')
+        self.assertEqual(ordinary['result'], 'No Xcode payment sheet appeared — app=unknown-missing-or-ambiguous alert=none')
         self.assertEqual(ordinary['elapsed'], 15)
         self.assertEqual(ordinary['allowance'], 777)  # The runner owns its default.
         self.assertEqual(ordinary['diagnostics'], ['No Xcode payment sheet appeared'])
@@ -748,13 +753,13 @@ class SystemSheetObservationTests(unittest.TestCase):
         for name in ('system-boundary', 'springboard-late', 'slow-false', 'never'):
             with self.subTest(name=name):
                 row = self.invoke(name)
-                self.assertEqual(row['result'], 'No Xcode payment sheet appeared')
+                self.assertEqual(row['result'], 'No Xcode payment sheet appeared — app=unknown-missing-or-ambiguous alert=none')
         self.assertEqual(self.invoke('slow-false')['springboardReads'], 1)
         self.assertEqual(self.invoke('last-valid')['result'], 'passed')
         self.assertEqual(self.invoke('system-ready')['appReads'], 0)
         self.assertEqual(self.invoke('ordinary-last-valid', None)['result'], 'passed')
         for name in ('ordinary-boundary', 'ordinary-late'):
-            self.assertEqual(self.invoke(name, None)['result'], 'No Xcode payment sheet appeared')
+            self.assertEqual(self.invoke(name, None)['result'], 'No Xcode payment sheet appeared — app=unknown-missing-or-ambiguous alert=none')
 
     def test_delayed_system_sheet_is_not_blocked_by_absent_app_query(self):
         row = self.invoke('delayed-system-slow-app', None)
@@ -764,13 +769,13 @@ class SystemSheetObservationTests(unittest.TestCase):
         for variant in ('app-first', 'immediate-app-fallback'):
             with self.subTest(variant=variant):
                 failed = self.invoke('delayed-system-slow-app', None, variant=variant)
-                self.assertEqual(failed['result'], 'No Xcode payment sheet appeared')
+                self.assertEqual(failed['result'], 'No Xcode payment sheet appeared — app=unknown-missing-or-ambiguous alert=none')
                 self.assertEqual(failed['appReads'], 1)
                 self.assertAlmostEqual(failed['elapsed'], 22.1293)
 
     def test_app_only_marker_does_not_identify_a_system_payment_sheet(self):
         row = self.invoke('app-only', None)
-        self.assertEqual(row['result'], 'No Xcode payment sheet appeared')
+        self.assertEqual(row['result'], 'No Xcode payment sheet appeared — app=unknown-missing-or-ambiguous alert=none')
         self.assertEqual(row['elapsed'], 15)
         self.assertEqual(row['appReads'], 0)
 
@@ -778,7 +783,7 @@ class SystemSheetObservationTests(unittest.TestCase):
         for name in ('system-boundary', 'springboard-late'):
             with self.subTest(name=name):
                 self.assertEqual(self.invoke(name, variant='unchecked-late')['result'], 'passed')
-                self.assertEqual(self.invoke(name)['result'], 'No Xcode payment sheet appeared')
+                self.assertEqual(self.invoke(name)['result'], 'No Xcode payment sheet appeared — app=unknown-missing-or-ambiguous alert=none')
 
     def test_cancellation_propagates_at_every_query_boundary_and_sleep(self):
         for name, app, spring in [('cancel-before-springboard', 0, 0), ('cancel-after-springboard', 0, 1),
