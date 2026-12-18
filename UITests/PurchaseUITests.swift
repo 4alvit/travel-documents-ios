@@ -458,8 +458,19 @@ final class PurchaseUITests: XCTestCase {
             guard try await waitUntil({ session.allTransactions().isEmpty }, timeout: .seconds(5)) else {
                 throw PurchaseTestError(message: "The synthetic preflight transaction was not cleared.")
             }
-            session.disableDialogs = false
-            return session
+            // Hand the app a session created after the synthetic purchase. The one
+            // above had dialogs disabled while it bought, and an app purchase made
+            // against it can wait for a sheet that is never presented — the retained
+            // record "app=known isPro=false isBusy=true alert=none". This session
+            // never had dialogs off and carries no transaction.
+            let dialogs = try SKTestSession(contentsOf: configuration)
+            dialogs.resetToDefaultState()
+            dialogs.clearTransactions()
+            dialogs.disableDialogs = false
+            guard dialogs.disableDialogs == false, dialogs.allTransactions().isEmpty else {
+                throw PurchaseTestError(message: "The fresh local session is not dialog-enabled and empty.")
+            }
+            return dialogs
         } catch {
             session.clearTransactions()
             session.resetToDefaultState()
