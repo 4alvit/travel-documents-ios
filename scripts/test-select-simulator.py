@@ -161,6 +161,12 @@ else: raise RuntimeError('Unexpected native command: ' + repr(args))""",
         self.assertEqual([x for x in argv if x.startswith("-only-testing:")], [
             "-only-testing:TripfolioTests", "-only-testing:TripfolioUITests/PurchaseUITests",
             "-only-testing:TripfolioUITests/TripfolioUITests"])
+        # The native sheet case needs the hosted Simulator to present Xcode's
+        # payment UI, which it intermittently does not; it is qualified on its own
+        # lane and must not reappear in the per-push cohort by accident.
+        self.assertEqual([x for x in argv if x.startswith("-skip-testing:")], [
+            "-skip-testing:TripfolioUITests/PurchaseUITests"
+            "/testCancellingSystemPurchaseSheetKeepsFreeAccess"])
         for flag, value in [("-default-test-execution-time-allowance", "180"),
                             ("-maximum-test-execution-time-allowance", "480")]:
             self.assertEqual(argv[argv.index(flag) + 1], value)
@@ -179,9 +185,20 @@ else: raise RuntimeError('Unexpected native command: ' + repr(args))""",
         selection = json.loads(records[0].read_text())
         self.assertEqual(selection["udid"], FIRST); self.assertEqual(len(selection["inventory_sha256"]), 5)
 
+    def test_native_sheet_cohort_runs_exactly_the_sheet_case(self):
+        result = self.run_script("--require-sdk-match", "--cohort", "native-sheet")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads(self.output.read_text())
+        self.assertEqual([x for x in argv if x.startswith("-only-testing:")], [
+            "-only-testing:TripfolioUITests/PurchaseUITests"
+            "/testCancellingSystemPurchaseSheetKeepsFreeAccess"])
+        self.assertEqual([x for x in argv if x.startswith("-skip-testing:")], [])
+        self.assertEqual(argv[argv.index("-maximum-test-execution-time-allowance") + 1], "480")
+
     def test_only_guidance_cohort_allows_measured_russian_flow_budget(self):
         for arguments, ceiling in [((), "480"),
                                    (("--cohort", "core-purchase"), "480"),
+                                   (("--cohort", "native-sheet"), "480"),
                                    (("--cohort", "ui-guidance"), "600")]:
             with self.subTest(arguments=arguments):
                 result = self.run_script(*arguments)

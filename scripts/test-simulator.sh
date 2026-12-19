@@ -43,7 +43,7 @@ TEST_ARGUMENTS=(test)
 MAXIMUM_TEST_SECONDS=480
 if [[ $# -ne 0 ]]; then
   if [[ $# -ne 2 || "$1" != "--cohort" ]]; then
-    echo "Usage: $0 [--require-sdk-match [--prepare-files]] [--cohort core-purchase|ui-guidance]" >&2
+    echo "Usage: $0 [--require-sdk-match [--prepare-files]] [--cohort core-purchase|native-sheet|ui-guidance]" >&2
     exit 2
   fi
   case "$2" in
@@ -59,10 +59,21 @@ if [[ $# -ne 0 ]]; then
         fi
         TRIPFOLIO_HOSTED_CORE_TIMING=1
       fi
+      # The native sheet case needs the system to present Xcode's payment UI, which
+      # the hosted Simulator intermittently never does: the app waits with no error
+      # and no sheet (three occurrences, two session histories). That precondition
+      # belongs on a lane that can be re-run on demand, not in the gate every push
+      # depends on. Its assertions are unchanged and it runs in `native-sheet`
+      # below, dispatched and scheduled by purchase-sheet-qualification.yml.
       TEST_ARGUMENTS=(test
         -only-testing:TripfolioTests
         -only-testing:TripfolioUITests/PurchaseUITests
+        -skip-testing:TripfolioUITests/PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess
         -only-testing:TripfolioUITests/TripfolioUITests)
+      ;;
+    native-sheet)
+      TEST_ARGUMENTS=(test
+        -only-testing:TripfolioUITests/PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess)
       ;;
     ui-guidance)
       MAXIMUM_TEST_SECONDS=600

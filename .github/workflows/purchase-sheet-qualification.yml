@@ -1,0 +1,127 @@
+# Native purchase-sheet qualification.
+#
+# One case needs the system to present Xcode's payment UI:
+# PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess. The hosted
+# Simulator intermittently never presents it — the app waits, receives no error
+# and the assertion fails with "app=known isPro=false isBusy=true alert=none"
+# (three occurrences across two StoreKit session histories, recorded in #80).
+#
+# That is an environmental precondition, so it is qualified here, on demand and on
+# a schedule, instead of blocking every push. The case keeps its name, its
+# assertions, its deadline and its evidence extraction: only its lane changed.
+#
+# A passing run records the qualification — the commit that last qualified the
+# native sheet — on #80 by updating one marker-tagged comment in place, and keeps
+# the JSON beside the run's evidence. Nothing is committed to a branch.
+name: Purchase sheet qualification
+
+on:
+  workflow_dispatch:
+  # Off-minute and once a day. Schedules in this estate have a poor record of
+  # firing; the dispatch is the reliable trigger and the schedule is a bonus.
+  schedule:
+    - cron: '23 6 * * *'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  native-sheet:
+    name: Native purchase sheet
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p build/ci-toolchain
+          xcodebuild -version | tee build/ci-toolchain/xcode.txt
+          test "$(cat build/ci-toolchain/xcode.txt)" = $'Xcode 26.2\nBuild version 17C52'
+          swift --version | tee build/ci-toolchain/swift.txt
+          brew install xcodegen
+      - name: Simulator selector regression checks
+        timeout-minutes: 2
+        run: |
+          python3 -B scripts/test-select-simulator.py
+      - name: Verify
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          TRIPDOCKET_VERIFY_COMMIT=$(git rev-parse HEAD)
+          bash scripts/verify.sh
+          test "$TRIPDOCKET_VERIFY_COMMIT" = "$(git rev-parse HEAD)"
+          printf '%s\n' "$TRIPDOCKET_VERIFY_COMMIT" > build/ci-toolchain/verified-commit.txt
+      - name: Native purchase sheet
+        id: sheet
+        timeout-minutes: 45
+        run: bash scripts/test-simulator.sh --require-sdk-match --cohort native-sheet
+      - name: Test evidence
+        if: always()
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TripDocket-native-sheet-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/*.xcresult
+            build/ci-toolchain/simulator-selection.*/
+            build/native-sheet/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Extract the existing payment failure pair
+        if: ${{ failure() && steps.sheet.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python3 -B scripts/files_picker_failure.py --run
+      - name: Payment failure evidence
+        if: ${{ always() && steps.sheet.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TripDocket-native-sheet-failure-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/FilesPickerFailure-${{ github.run_id }}-${{ github.run_attempt }}/public/failure.png
+            build/FilesPickerFailure-${{ github.run_id }}-${{ github.run_attempt }}/public/failure-ax.txt
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Record the qualification
+        if: ${{ success() }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/native-sheet
+          python3 - "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > build/native-sheet/qualification.json <<'PY'
+          import datetime
+          import json
+          import sys
+
+          print(json.dumps({
+              "schema": "tripdocket.native-purchase-sheet-qualification.v1",
+              "case": "PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess",
+              "lane": ".github/workflows/purchase-sheet-qualification.yml",
+              "commit": sys.argv[1],
+              "run_id": sys.argv[2],
+              "run_url": sys.argv[3],
+              "qualified_at": datetime.datetime.now(datetime.timezone.utc)
+                  .replace(microsecond=0).isoformat(),
+          }, indent=2, sort_keys=True))
+          PY
+          cat build/native-sheet/qualification.json
+          body=$(printf '<!-- native-sheet-qualification -->\nThe native purchase sheet qualified again. Latest record:\n\n```json\n%s\n```\n\nUpdated in place by `purchase-sheet-qualification.yml`; a failed run leaves the previous record standing.' "$(cat build/native-sheet/qualification.json)")
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/80/comments" --paginate \
+                 --jq '.[] | select(.body | contains("native-sheet-qualification")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/80/comments" -f body="$body" >/dev/null
+          fi
