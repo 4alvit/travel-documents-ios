@@ -430,7 +430,9 @@ class BoundaryTests(unittest.TestCase):
         arrays=[shlex.split(body) for body in re.findall(r'TEST_ARGUMENTS=\(([^)]*)\)',driver)]
         self.assertEqual(arrays,[['test'],
             ['test','-only-testing:TripfolioTests','-only-testing:TripfolioUITests/PurchaseUITests',
+             '-skip-testing:TripfolioUITests/PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess',
              '-only-testing:TripfolioUITests/TripfolioUITests'],
+            ['test','-only-testing:TripfolioUITests/PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess'],
             ['test','-only-testing:TripfolioUITests','-skip-testing:TripfolioUITests/PurchaseUITests',
              '-skip-testing:TripfolioUITests/TripfolioUITests']])
         # Evaluate the actual fixed selectors on current classes and future
@@ -446,13 +448,13 @@ class BoundaryTests(unittest.TestCase):
             matches=lambda prefix:case==prefix or case.startswith(prefix+'/')
             return any(map(matches,included)) and not any(map(matches,excluded))
         cohorts=[{case for case in cases if selected(argv,case)} for argv in arrays[1:]]
-        self.assertFalse(cohorts[0]&cohorts[1]);self.assertEqual(cohorts[0]|cohorts[1],cases)
+        self.assertFalse(cohorts[0]&cohorts[2]);self.assertEqual(cohorts[0]|cohorts[2],cases)
         parser=driver.split('xcodegen generate',1)[0]
         self.assertIn('if [[ $# -ne 0 ]]; then',parser)
         self.assertIn('if [[ $# -ne 2 || "$1" != "--cohort" ]]; then',parser)
         self.assertIn('echo "Unknown test cohort: $2" >&2\n      exit 2',parser)
         self.assertIn('"${2:-}" != "ui-guidance"',parser)
-        self.assertEqual(re.findall(r'^    ([a-z-]+)\)$',parser,re.MULTILINE),['core-purchase','ui-guidance'])
+        self.assertEqual(re.findall(r'^    ([a-z-]+)\)$',parser,re.MULTILINE),['core-purchase','native-sheet','ui-guidance'])
         self.assertIn('CODE_SIGNING_ALLOWED=NO "${TEST_ARGUMENTS[@]}"',driver)
         for bound in ['-parallel-testing-enabled NO','-maximum-concurrent-test-simulator-destinations 1',
                       '-default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance "$MAXIMUM_TEST_SECONDS"']:
