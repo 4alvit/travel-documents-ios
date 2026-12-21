@@ -1,8 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# No arguments preserves the complete local test run. CI uses two disjoint
-# cohorts so long guidance tests and purchase tests have separate job budgets.
+# No arguments preserves the complete local test run. CI uses disjoint cohorts
+# so the guidance tests, the purchase tests and the native sheet case - which
+# needs the system payment sheet - each get their own job budget.
 TRIPFOLIO_REQUIRE_SDK_MATCH=0
 TRIPFOLIO_PREPARE_FILES=0
 if [[ "${1:-}" == "--require-sdk-match" ]]; then
