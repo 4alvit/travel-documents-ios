@@ -436,25 +436,31 @@ class BoundaryTests(unittest.TestCase):
             ['test','-only-testing:TripfolioUITests','-skip-testing:TripfolioUITests/PurchaseUITests',
              '-skip-testing:TripfolioUITests/TripfolioUITests']])
         # Evaluate the actual fixed selectors on current classes and future
-        # classes: neither cohort can silently drop newly added test methods.
+        # classes: no cohort can silently drop newly added test methods, and the
+        # native sheet case runs in one cohort only.
         cases={target+'/FutureTests/testFuture' for target in targets}
         cases.update('TripfolioUITests/'+name+'/testExample' for name in
                      ['PurchaseUITests','TripfolioUITests','AccessibilityUITests',
                       'BatchImportUITests','LocalizationUITests','PrivacySupportUITests',
                       'PrivacyTransitionUITests'])
+        cases.add('TripfolioUITests/PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess')
         def selected(argv,case):
             included=[arg.split(':',1)[1] for arg in argv if arg.startswith('-only-testing:')]
             excluded=[arg.split(':',1)[1] for arg in argv if arg.startswith('-skip-testing:')]
             matches=lambda prefix:case==prefix or case.startswith(prefix+'/')
             return any(map(matches,included)) and not any(map(matches,excluded))
         cohorts=[{case for case in cases if selected(argv,case)} for argv in arrays[1:]]
-        self.assertFalse(cohorts[0]&cohorts[2]);self.assertEqual(cohorts[0]|cohorts[2],cases)
+        self.assertFalse(cohorts[0]&cohorts[1]);self.assertFalse(cohorts[0]&cohorts[2])
+        self.assertFalse(cohorts[1]&cohorts[2]);self.assertEqual(cohorts[0]|cohorts[1]|cohorts[2],cases)
+        self.assertEqual(cohorts[1],
+                         {'TripfolioUITests/PurchaseUITests/testCancellingSystemPurchaseSheetKeepsFreeAccess'})
         parser=driver.split('xcodegen generate',1)[0]
         self.assertIn('if [[ $# -ne 0 ]]; then',parser)
         self.assertIn('if [[ $# -ne 2 || "$1" != "--cohort" ]]; then',parser)
         self.assertIn('echo "Unknown test cohort: $2" >&2\n      exit 2',parser)
         self.assertIn('"${2:-}" != "ui-guidance"',parser)
-        self.assertEqual(re.findall(r'^    ([a-z-]+)\)$',parser,re.MULTILINE),['core-purchase','native-sheet','ui-guidance'])
+        self.assertEqual(re.findall(r'^    ([a-z-]+)\)$',parser,re.MULTILINE),
+                         ['core-purchase','native-sheet','ui-guidance'])
         self.assertIn('CODE_SIGNING_ALLOWED=NO "${TEST_ARGUMENTS[@]}"',driver)
         for bound in ['-parallel-testing-enabled NO','-maximum-concurrent-test-simulator-destinations 1',
                       '-default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance "$MAXIMUM_TEST_SECONDS"']:
