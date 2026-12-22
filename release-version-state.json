@@ -1,0 +1,22 @@
+{
+  "counter": 2,
+  "plans": {
+    "50972328590": {
+      "parent": null,
+      "plan": {
+        "base_version": "0.1.2",
+        "build_number": 2,
+        "channel": "beta",
+        "policy_sha256": "5e05efa7ee9b4e29b20c0f488b995e02b087e6b8d302562325d00d6d96e25b6c",
+        "promotion": "promote-bytes",
+        "schema_version": 1,
+        "sequence": 1,
+        "source_sha": "dc36e5d11c232d4c4a2523262a2940a2db314cd2",
+        "tag": "v0.1.2-beta.1",
+        "version": "0.1.2-beta.1"
+      }
+    }
+  },
+  "publication_floor": 0,
+  "schema": 1
+}
