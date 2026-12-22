@@ -25,7 +25,8 @@ REPOSITORY = "4alvit/travel-documents-ios"
 BUNDLE = "com.4alvit.tripfolio"
 EXECUTABLE = "Tripfolio"
 SOURCE_PREFIX = "travel-documents-ios-"
-REQUIRED_ASSETS = {"SHA256SUMS", "release-manifest.json", "preview-build.json", "preview-provenance.json", "PREVIEW-README.txt"}
+REQUIRED_ASSETS = {"SHA256SUMS", "preview-build.json", "preview-provenance.json", "PREVIEW-README.txt"}
+MANIFEST = "release-manifest.json"
 
 
 def run(*arguments: str) -> str:
@@ -69,7 +70,7 @@ def verify_release(tag: str, expected: dict, payload: Path) -> dict:
     require(int(release["id"]) == expected["release_id"], "Published release id differs from the accepted one")
     require(bool(release.get("prerelease")), "An RC must remain a prerelease")
     require(release.get("tag_name") == tag, "Published tag differs from the accepted one")
-    manifest_path = payload / "release-manifest.json"
+    manifest_path = payload / MANIFEST
     require(manifest_path.is_file(), "release-manifest.json is missing from the payload")
     require(sha256(manifest_path) == expected["manifest_sha256"], "Release manifest hash differs from the accepted one")
     manifest = json.loads(manifest_path.read_text())
@@ -81,7 +82,7 @@ def verify_release(tag: str, expected: dict, payload: Path) -> dict:
     recorded = {str(asset["name"]): str(asset["sha256"]) for asset in manifest.get("assets", [])}
     require(set(recorded) >= REQUIRED_ASSETS, "Manifest asset inventory is incomplete")
     downloaded = {path.name for path in payload.iterdir() if path.is_file()}
-    require(downloaded == set(recorded), "Downloaded payload differs from the manifest inventory")
+    require(downloaded == set(recorded) | {MANIFEST}, "Downloaded payload differs from the manifest inventory")
     for name, digest in recorded.items():
         require(sha256(payload / name) == digest, f"Payload member does not match the manifest: {name}")
     sums = {}
