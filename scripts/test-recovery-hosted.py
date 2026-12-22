@@ -321,10 +321,10 @@ class BoundaryTests(unittest.TestCase):
         # The release pipeline calls this job from its own workflow, where the
         # workflow keeps the caller's name and the job reports the caller's id.
         self.assertEqual(hosted.JOB_IDENTITIES,
-                         frozenset({('CI','recovery'),('Quality gate','check-0'),('CI','check-0')}))
-        hosted.job_context({**env,'GITHUB_WORKFLOW':'Quality gate','GITHUB_JOB':'check-0'},PROFILE,'x86_64')
-        for workflow,job in [('checks','validate'),('Quality gate','gate'),('other','check-0'),
-                             ('Quality gate','recovery')]:
+                         frozenset({('CI','recovery'),('Release pipeline','recovery')}))
+        hosted.job_context({**env,'GITHUB_WORKFLOW':'Release pipeline','GITHUB_JOB':'recovery'},PROFILE,'x86_64')
+        for workflow,job in [('Release pipeline','check-0'),('Quality gate','recovery'),
+                             ('checks','recovery'),('Release pipeline','validate')]:
             with self.subTest(workflow=workflow,job=job),self.assertRaises(RuntimeError):
                 hosted.job_context({**env,'GITHUB_WORKFLOW':workflow,'GITHUB_JOB':job},PROFILE,'x86_64')
 

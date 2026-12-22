@@ -24,10 +24,10 @@ require = process.require
 FILES = "com.apple.DocumentsApp"
 GROUP = "group.com.apple.FileProvider.LocalStorage"
 WORK, STOP, WRITE = 1080, 30, 10
-# Stand-alone in ci.yml, and called by the release pipeline through quality-gate.yml.
-# A called job reports the calling job id rather than its own, and both readings of
-# the caller's workflow name are enumerated; the refusal prints what it saw.
-GUIDANCE_IDENTITIES = frozenset({("CI", "ui_guidance"), ("Quality gate", "check-0"), ("CI", "check-0")})
+# Stand-alone in ci.yml, and called by the release pipeline. Those are the two
+# observed frames -- GITHUB_WORKFLOW names the triggering workflow, GITHUB_JOB this
+# repository's own job id -- and the refusal prints the frame it saw.
+GUIDANCE_IDENTITIES = frozenset({("CI", "ui_guidance"), ("Release pipeline", "ui_guidance")})
 
 EXECUTION_PROFILES = MappingProxyType({
     "arm64": MappingProxyType({"name": "default", "architecture": "arm64",
