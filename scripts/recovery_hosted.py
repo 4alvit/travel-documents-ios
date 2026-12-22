@@ -28,6 +28,12 @@ PROFILE_FILES = MappingProxyType({
     'hosted-intel-v1': HERE/'recovery-hosted-profile.json',
     'hosted-arm-v1': HERE/'recovery-hosted-arm-profile.json',
 })
+# The gate runs this job twice: stand-alone from ci.yml, and called by the release
+# pipeline through quality-gate.yml, where this job no longer knows its own name --
+# GITHUB_JOB reports the calling job id, and GitHub's documented value for
+# GITHUB_WORKFLOW in a called workflow is the caller's name. Both readings of that
+# frame are enumerated rather than guessed, and the refusal prints what it saw.
+JOB_IDENTITIES = frozenset({('CI','recovery'),('Quality gate','check-0'),('CI','check-0')})
 PROFILE_HOSTS = MappingProxyType({
     'hosted-intel-v1': ('macos-15-intel', 'X64', 'x86_64', 'github-hosted'),
     'hosted-arm-v1': ('macos-15', 'ARM64', 'arm64', 'github-hosted'),
@@ -37,7 +43,11 @@ PROFILE_HOSTS = MappingProxyType({
 def job_context(env, profile, machine):
     require(env.get('GITHUB_ACTIONS') == 'true' and env.get('CI') == 'true','Not a CI job')
     require(env.get('GITHUB_REPOSITORY') == profile['repository'],'Wrong repository')
-    require(env.get('GITHUB_JOB') == 'recovery' and env.get('GITHUB_WORKFLOW') == 'CI','Wrong job')
+    # The gate runs this job twice: stand-alone from ci.yml, and called by the
+    # release pipeline, where the workflow keeps the caller's name and the job
+    # reports the caller's matrix id. Both are this job; nothing else is.
+    identity=(env.get('GITHUB_WORKFLOW'),env.get('GITHUB_JOB'))
+    require(identity in JOB_IDENTITIES,'Wrong job: '+str(identity[0])+'/'+str(identity[1]))
     require(env.get('TRIPDOCKET_RUNNER_LABEL') == profile['runner_label'],'Wrong runner label')
     require(env.get('TRIPDOCKET_RUNNER_ENVIRONMENT') == profile['runner_environment'],'Not hosted')
     require(env.get('RUNNER_OS') == 'macOS' and env.get('TRIPDOCKET_RUNNER_ARCH') == profile['runner_arch']
