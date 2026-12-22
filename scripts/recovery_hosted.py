@@ -371,7 +371,7 @@ class HostedRecovery(core.Recovery):
             with target.open('xb') as stream:stream.write(data)
             target.chmod(0o755 if item['executable'] else 0o644)
             self.source_manifest[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data),'executable':item['executable']}
-        require('Tripfolio.xcodeproj/project.pbxproj' in self.source_manifest,'Missing checked-in Xcode project')
+        require('project.yml' in self.source_manifest,'Missing Xcode project specification')
         self.report['source_identity']=self.persist('source-identity.json',context)
         self.report['source_manifest']=self.persist('source-manifest.json',self.source_manifest)
         self.source()

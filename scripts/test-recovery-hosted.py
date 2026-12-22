@@ -404,9 +404,13 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(environment.splitlines(),[
             '      TRIPDOCKET_RUNNER_LABEL: macos-15',
             '      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer'])
-        self.assertIn('    runs-on: macos-15\n    timeout-minutes: 118\n',recovery)
+        self.assertIn('    runs-on: macos-15\n    timeout-minutes: 121\n',recovery)
         checkout=recovery.split('    steps:\n',1)[1].split('      - name:',1)[0]
         self.assertIn('        timeout-minutes: 2\n',checkout)
+        generator=recovery.split('      - name: Generate the pinned Xcode project\n',1)[1].split('      - name:',1)[0]
+        self.assertIn('        timeout-minutes: 3\n',generator)
+        self.assertIn('install-xcodegen.py',generator)
+        self.assertIn("generate --spec project.yml\n",generator)
         regressions=recovery.split('      - name: Hosted adapter regression checks\n',1)[1].split('      - name:',1)[0]
         self.assertIn('        timeout-minutes: 15\n',regressions)
         attempt=recovery.split('      - name: One bounded recovery attempt\n',1)[1].split('      - name:',1)[0]
@@ -415,12 +419,12 @@ class BoundaryTests(unittest.TestCase):
         evidence=recovery.split('      - name: Recovery evidence\n',1)[1]
         self.assertIn('        if: always()\n        timeout-minutes: 5\n',evidence)
         step_minutes=[int(re.search(r'timeout-minutes: (\d+)',step).group(1))
-                      for step in (checkout,regressions,attempt,evidence)]
+                      for step in (checkout,generator,regressions,attempt,evidence)]
         job_minutes=int(re.search(r'^    timeout-minutes: (\d+)$',recovery,re.M).group(1))
-        self.assertEqual(step_minutes,[2,15,91,5])
+        self.assertEqual(step_minutes,[2,3,15,91,5])
         self.assertEqual(sum(step_minutes)+5,job_minutes)
         self.assertEqual(PROFILE['total_seconds'],5340)
-        self.assertEqual(step_minutes[2]*60-PROFILE['total_seconds'],120)
+        self.assertEqual(step_minutes[3]*60-PROFILE['total_seconds'],120)
 
     def test_main_cohorts_partition_test_targets_without_changing_local_default_or_case_limits(self):
         driver=(HERE/'test-simulator.sh').read_text()
@@ -817,7 +821,7 @@ class BoundaryTests(unittest.TestCase):
     def source_fixture(self,r):
         signed,head=self.commit(signed=True);merged,merge=self.commit([BASE,head])
         r.job['GITHUB_SHA']=merge;r.event=self.event(head)
-        files={'Tripfolio.xcodeproj/project.pbxproj':b'project','scripts/example.py':b'print(1)\n'}
+        files={'project.yml':b'name: Tripfolio\n','scripts/example.py':b'print(1)\n'}
         tree=''
         for name,data in files.items():
             p=r.workspace/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data);p.chmod(0o644)
@@ -844,7 +848,7 @@ class BoundaryTests(unittest.TestCase):
                 r=self.runner();responses=self.source_fixture(r)
                 p=r.workspace/'scripts/example.py'
                 if kind=='dirty':responses['git-clean']=' M App/file\n'
-                if kind=='symlink':p.unlink();p.symlink_to(r.workspace/'Tripfolio.xcodeproj/project.pbxproj')
+                if kind=='symlink':p.unlink();p.symlink_to(r.workspace/'project.yml')
                 if kind=='blob':p.write_bytes(b'changed')
                 if kind=='mode':p.chmod(0o755)
                 with self.assertRaises(RuntimeError):r.capture_source()
