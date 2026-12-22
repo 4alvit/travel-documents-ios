@@ -24,6 +24,11 @@ require = process.require
 FILES = "com.apple.DocumentsApp"
 GROUP = "group.com.apple.FileProvider.LocalStorage"
 WORK, STOP, WRITE = 1080, 30, 10
+# Stand-alone in ci.yml, and called by the release pipeline through quality-gate.yml.
+# A called job reports the calling job id rather than its own, and both readings of
+# the caller's workflow name are enumerated; the refusal prints what it saw.
+GUIDANCE_IDENTITIES = frozenset({("CI", "ui_guidance"), ("Quality gate", "check-0"), ("CI", "check-0")})
+
 EXECUTION_PROFILES = MappingProxyType({
     "arm64": MappingProxyType({"name": "default", "architecture": "arm64",
                               "work_seconds": WORK, "warm_boot_seconds": 180,
@@ -138,10 +143,14 @@ class Bootstrap(process.Smoke):
     def __init__(self, directory, env=None):
         started = time.monotonic()
         self.env = dict(os.environ if env is None else env)
+        # The same guidance job runs stand-alone from ci.yml and called by the
+        # release pipeline, where the workflow keeps the caller's name and the job
+        # reports the caller's matrix id. Both are this job; nothing else is.
+        identity = (self.env.get("GITHUB_WORKFLOW"), self.env.get("GITHUB_JOB"))
         require(self.env.get("GITHUB_ACTIONS") == "true" and self.env.get("RUNNER_OS") == "macOS"
                 and self.env.get("RUNNER_ENVIRONMENT") == "github-hosted"
-                and self.env.get("GITHUB_WORKFLOW") == "CI" and self.env.get("GITHUB_JOB") == "ui_guidance",
-                "Files preparation is hosted CI ui-guidance only")
+                and identity in GUIDANCE_IDENTITIES,
+                "Files preparation is hosted CI ui-guidance only, saw " + str(identity[0]) + "/" + str(identity[1]))
         self.directory = directory.absolute()
         self.selected, self.input_hashes = read_selection(self.directory)
         machine = os.uname().machine
