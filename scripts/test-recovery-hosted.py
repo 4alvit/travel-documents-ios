@@ -318,6 +318,15 @@ class BoundaryTests(unittest.TestCase):
                           ('SIMCTL_CHILD_TEST','1'),('DYLD_INSERT_LIBRARIES','/tmp/example')]:
             with self.subTest(key=key),self.assertRaises(RuntimeError):hosted.job_context({**env,key:value},PROFILE,'x86_64')
         with self.assertRaises(RuntimeError):hosted.job_context(env,PROFILE,'arm64')
+        # The release pipeline calls this job from its own workflow, where the
+        # workflow keeps the caller's name and the job reports the caller's id.
+        self.assertEqual(hosted.JOB_IDENTITIES,
+                         frozenset({('CI','recovery'),('Quality gate','check-0'),('CI','check-0')}))
+        hosted.job_context({**env,'GITHUB_WORKFLOW':'Quality gate','GITHUB_JOB':'check-0'},PROFILE,'x86_64')
+        for workflow,job in [('checks','validate'),('Quality gate','gate'),('other','check-0'),
+                             ('Quality gate','recovery')]:
+            with self.subTest(workflow=workflow,job=job),self.assertRaises(RuntimeError):
+                hosted.job_context({**env,'GITHUB_WORKFLOW':workflow,'GITHUB_JOB':job},PROFILE,'x86_64')
 
     def test_intel_job_requires_all_three_host_identity_fields(self):
         env=self.env();job=hosted.job_context(env,PROFILE,'x86_64')
