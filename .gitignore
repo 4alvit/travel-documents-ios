@@ -2,9 +2,9 @@
 .build/
 .swiftpm/
 DerivedData/
-Tripfolio.xcodeproj/
 build/
 dist/
+release-dist/
 *.xcuserstate
 xcuserdata/
 *.xcresult
