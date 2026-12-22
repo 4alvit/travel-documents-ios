@@ -248,9 +248,9 @@ jobs:
     needs: [scope]
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Free backup and recovery
-    # 118m = checkout 2 + regressions 15 + native 91 + evidence 5 + cancellation 5.
+    # 121m = checkout 2 + generator 3 + regressions 15 + native 91 + evidence 5 + cancellation 5.
     runs-on: macos-15
-    timeout-minutes: 118
+    timeout-minutes: 121
     env:
       TRIPDOCKET_RUNNER_LABEL: macos-15
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -260,6 +260,11 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - name: Generate the pinned Xcode project
+        timeout-minutes: 3
+        run: |
+          xcodegen_binary="$(python3 scripts/install-xcodegen.py)"
+          "$xcodegen_binary" generate --spec project.yml
       - name: Hosted adapter regression checks
         timeout-minutes: 15
         run: |
