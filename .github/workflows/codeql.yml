@@ -42,12 +42,16 @@ jobs:
         run: |
           test "$(uname -m)" = x86_64
           test "$(xcodebuild -version)" = $'Xcode 26.2\nBuild version 17C52'
+      - name: Generate the pinned Xcode project
+        run: |
+          xcodegen_binary="$(python3 scripts/install-xcodegen.py)"
+          "$xcodegen_binary" generate --spec project.yml
       - name: Initialize Swift analysis
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
-      - name: Build the committed app and local TravelCore package for analysis
+      - name: Build the generated app and local TravelCore package for analysis
         run: >-
           xcodebuild -project Tripfolio.xcodeproj -scheme Tripfolio
           -configuration Release -sdk iphonesimulator
