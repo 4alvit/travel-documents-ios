@@ -26,7 +26,7 @@ PAYLOAD = ("TripDocket-Simulator.zip", "TripDocket-source.tar.gz", "provenance.j
 JOBS = {
     "Swift, hosted tests and purchase UI", "Accessibility, localization and guidance UI",
     "iPad privacy and support (en-US)", "iPad privacy and support (ru-RU)",
-    "Free backup and recovery", "CI gate", "Change scope",
+    "Free backup and recovery", "iOS suite", "Change scope",
 }
 BUILD_JOB = "Swift, hosted tests and purchase UI"
 JOB_IDENTITY = ("id", "name", "run_id", "run_attempt", "head_sha", "status", "conclusion")
@@ -155,7 +155,7 @@ def validate_run(run, jobs, commit, run_id, *, history=None):
         require(job.get("status") == "completed" and job.get("conclusion") == "success", "CI job did not pass: " + str(job.get("name")))
         require(job.get("head_sha") == commit and job.get("run_id") == run_id, "CI job source/run mismatch")
         require(type(job.get("run_attempt")) is int and 0 < job["run_attempt"] <= run["run_attempt"], "CI job attempt mismatch")
-    require(next(job for job in jobs if job["name"] == "CI gate")["run_attempt"] == run["run_attempt"], "CI gate is not from the final attempt")
+    require(next(job for job in jobs if job["name"] == "iOS suite")["run_attempt"] == run["run_attempt"], "CI gate is not from the final attempt")
     # A smaller attempt number alone is not sufficient evidence of inheritance.
     # Verify every effective job against complete history for this same run.
     if history is None:

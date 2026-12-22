@@ -182,7 +182,7 @@ class ReleaseTests(unittest.TestCase):
                 job["run_attempt"] = 1
         self.f.history = copy.deepcopy(self.f.jobs)
         for job in self.f.jobs:
-            if job["name"] in {"CI gate", "iPad privacy and support (ru-RU)"}:
+            if job["name"] in {"iOS suite", "iPad privacy and support (ru-RU)"}:
                 self.f.history.append({**job, "id": job["id"] + 100, "run_attempt": 1, "conclusion": "failure"})
         self.f.producer_attempt(1)
 
@@ -213,9 +213,9 @@ class ReleaseTests(unittest.TestCase):
     def test_latest_view_cannot_omit_current_jobs_or_substitute_stale_rows(self):
         self.partial_attempt()
         current = [job for job in self.f.jobs if job["run_attempt"] == 2]
-        old = next(job for job in self.f.history if job["name"] == "CI gate" and job["run_attempt"] == 1)
+        old = next(job for job in self.f.history if job["name"] == "iOS suite" and job["run_attempt"] == 1)
         cases = [current[:-1], current + [current[0]],
-                 [old if job["name"] == "CI gate" else job for job in current],
+                 [old if job["name"] == "iOS suite" else job for job in current],
                  [{**job, "id": job["id"] + 1000} for job in current]]
         for reported in cases:
             with self.subTest(reported=reported), self.assertRaises(m.InvalidRelease):
@@ -248,7 +248,7 @@ class ReleaseTests(unittest.TestCase):
                 m.validate_run(self.f.run, jobs, self.f.commit, 10, history=self.f.history)
 
     def test_final_gate_cannot_be_inherited_even_with_matching_history(self):
-        jobs = [{**job, "run_attempt": 1} if job["name"] == "CI gate" else job for job in self.f.jobs]
+        jobs = [{**job, "run_attempt": 1} if job["name"] == "iOS suite" else job for job in self.f.jobs]
         with self.assertRaises(m.InvalidRelease):
             m.validate_run(self.f.run, jobs, self.f.commit, 10, history=jobs)
 
