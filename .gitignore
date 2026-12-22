@@ -4,6 +4,7 @@
 DerivedData/
 build/
 dist/
+release-dist/
 *.xcuserstate
 xcuserdata/
 *.xcresult
