@@ -1,0 +1,112 @@
+name: Exercise published unsigned RC
+on:
+  workflow_dispatch:
+    inputs:
+      rc_tag:
+        description: Exact published vX.Y.Z-rc.N tag
+        required: true
+        type: string
+      source_sha:
+        description: Expected RC source commit (40 hex)
+        required: true
+        type: string
+      source_tree:
+        description: Expected RC source tree (40 hex)
+        required: true
+        type: string
+      rc_run_id:
+        description: Expected candidate-producing release run
+        required: true
+        type: string
+      rc_run_attempt:
+        description: Actual candidate-producing run attempt
+        required: true
+        type: string
+      release_id:
+        description: Expected GitHub prerelease ID
+        required: true
+        type: string
+      manifest_sha256:
+        description: Expected release-manifest.json SHA256
+        required: true
+        type: string
+      harness_sha:
+        description: Reviewed current main commit containing this harness
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rc-acceptance-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.rc_tag }}
+  cancel-in-progress: false
+jobs:
+  exercise:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == '4alvit/travel-documents-ios'
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        device: [iphone, ipad]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      GH_HOST: github.com
+      GH_TOKEN: ${{ github.token }}
+      PYTHONDONTWRITEBYTECODE: '1'
+      RC_TAG: ${{ inputs.rc_tag }}
+      RC_SOURCE: ${{ inputs.source_sha }}
+      RC_TREE: ${{ inputs.source_tree }}
+      RC_RUN: ${{ inputs.rc_run_id }}
+      RC_ATTEMPT: ${{ inputs.rc_run_attempt }}
+      RC_RELEASE: ${{ inputs.release_id }}
+      RC_MANIFEST: ${{ inputs.manifest_sha256 }}
+      HARNESS_SHA: ${{ inputs.harness_sha }}
+      DEVICE_SCOPE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Verify the reviewed toolchain
+        run: |
+          test -d "$DEVELOPER_DIR"
+          xcode_version="$(xcodebuild -version)"
+          printf '%s\n' "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$DEVELOPER_DIR" "$xcode_version"
+          case "$xcode_version" in
+            'Xcode 26.2'*) ;;
+            *) echo "Expected the reviewed Xcode 26.2 toolchain" >&2; exit 1 ;;
+          esac
+      - name: Bind explicit operator inputs
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path(os.environ['RUNNER_TEMP']) / 'rc-expected.json'
+          value = dict(tag=os.environ['RC_TAG'], source_sha=os.environ['RC_SOURCE'], source_tree=os.environ['RC_TREE'],
+                       run_id=int(os.environ['RC_RUN']), run_attempt=int(os.environ['RC_ATTEMPT']),
+                       release_id=int(os.environ['RC_RELEASE']), manifest_sha256=os.environ['RC_MANIFEST'])
+          with p.open('x') as f: json.dump(value, f)
+          PY
+      - name: Verify, install and launch the exact RC payload
+        run: |
+          export GH_CONFIG_DIR="$RUNNER_TEMP/rc-gh-config"
+          mkdir "$GH_CONFIG_DIR"
+          python3 scripts/accept_rc_payload.py --expected "$RUNNER_TEMP/rc-expected.json" \
+            --harness-sha "$HARNESS_SHA" --device "$DEVICE_SCOPE" \
+            --output "$RUNNER_TEMP/rc-acceptance"
+      - name: Preserve evidence, including partial failures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc-exercise-${{ matrix.device }}-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/rc-expected.json
+            ${{ runner.temp }}/rc-acceptance/*.json
+            ${{ runner.temp }}/rc-acceptance/*.png

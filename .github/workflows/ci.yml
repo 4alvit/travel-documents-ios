@@ -1,10 +1,7 @@
 name: CI
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_call:
   workflow_dispatch:
-  merge_group:
 permissions:
   contents: read
 concurrency:
@@ -303,10 +300,11 @@ jobs:
           retention-days: 7
           include-hidden-files: true
   gate:
-    name: CI gate
+    name: iOS suite
     if: always()
     needs: [scope, validate, ui_guidance, privacy_ipad, recovery]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require successful validation
         env:
