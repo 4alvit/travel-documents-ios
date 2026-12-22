@@ -249,7 +249,7 @@ class CloudTests(unittest.TestCase):
 
     def test_latest_view_missing_current_gate_cannot_download(self):
         self.partial_attempt()
-        self.f.latest_jobs = [job for job in self.f.latest_jobs if job['name'] != 'CI gate']
+        self.f.latest_jobs = [job for job in self.f.latest_jobs if job['name'] != 'iOS suite']
         with self.assertRaises(p.InvalidRelease):
             self.prepare()
         self.assertFalse(any(path.endswith('/zip') for _, path in self.api.calls))
