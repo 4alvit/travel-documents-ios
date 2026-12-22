@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "repository": "4alvit/travel-documents-ios",
+  "mode": "release",
+  "visibility": "public",
+  "default_branch": "main",
+  "validation_workflows": [
+    "ci.yml",
+    "codeql.yml",
+    "workflow-syntax.yml"
+  ],
+  "single_entry_ci": true,
+  "local_checks": [
+    "bash scripts/verify.sh"
+  ],
+  "artifact_pattern": "release-assets*",
+  "version_file": "VERSION",
+  "release_notes": "CHANGELOG.md",
+  "toolkit_revision": "d6d5841373dd68d73c99c93dd5d8155fa95b2618",
+  "change_scope": {
+    "documentation_paths": [
+      "docs/README.md"
+    ],
+    "required_paths": [
+      "CHANGELOG.md"
+    ],
+    "always_validate_workflows": [
+      "codeql.yml"
+    ]
+  },
+  "release_concurrency": {
+    "queue": "single"
+  },
+  "versioning": {
+    "schema": 1,
+    "promotion": "promote-bytes",
+    "build_number_floor": 1,
+    "files": [
+      {
+        "path": "project.yml",
+        "format": "yaml",
+        "field": "settings.base.MARKETING_VERSION",
+        "value": "base"
+      },
+      {
+        "path": "project.yml",
+        "format": "yaml",
+        "field": "settings.base.CURRENT_PROJECT_VERSION",
+        "value": "apple-build"
+      }
+    ],
+    "required_build_receipts": [
+      "release-inputs-simulator.json"
+    ],
+    "toolkit_revision": "d6d5841373dd68d73c99c93dd5d8155fa95b2618"
+  },
+  "version_state": {
+    "file": "VERSION"
+  },
+  "notes": [
+    "GitHub artifacts contain source and an unsigned iOS Simulator preview. They are not device-installable IPAs, TestFlight builds, App Store releases or evidence of a real purchase.",
+    "The committed app reports the numeric base version stamped by the frozen release plan; the channel, source commit, build tool versions and payload hashes identify the preview separately.",
+    "Acceptance of an RC payload covers the mechanics: identity, checksums, installation and launch of the exact downloaded Simulator app. The batch-import and authentication/privacy cases in docs/github-releases.md still require a recorded hosted run and their xcresult review.",
+    "Physical-device testing, signing, Apple agreements, production StoreKit configuration and App Review remain separate release requirements."
+  ]
+}
