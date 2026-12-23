@@ -382,13 +382,49 @@ class HostedRecovery(core.Recovery):
             target.chmod(0o755 if item['executable'] else 0o644)
             self.source_manifest[name]={'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data),'executable':item['executable']}
         require('project.yml' in self.source_manifest,'Missing Xcode project specification')
+        self.generate_candidate_project()
         self.report['source_identity']=self.persist('source-identity.json',context)
         self.report['source_manifest']=self.persist('source-manifest.json',self.source_manifest)
         self.source()
         self.save()
 
+    def generate_candidate_project(self):
+        # The project is generated, never committed: the journey copies the tracked
+        # tree and builds its own project from the pinned specification. What the
+        # generator wrote is recorded separately from the source identity, so the
+        # candidate is still verified -- against the commit plus this exact output.
+        installed=self.command('xcodegen-install',[sys.executable,str(HERE/'install-xcodegen.py')],120).strip()
+        xcodegen=Path(installed)
+        require(xcodegen.name=='xcodegen' and xcodegen.is_file() and os.access(xcodegen,os.X_OK),
+                'Pinned XcodeGen was not installed')
+        self.command('generate-project',[str(xcodegen),'generate','--spec',str(self.candidate/'project.yml'),
+                                         '--project',str(self.candidate)],120)
+        require((self.candidate/'Tripfolio.xcodeproj'/'project.pbxproj').is_file(),
+                'Pinned XcodeGen did not generate the candidate project')
+        produced=core.tree_manifest(self.candidate,self.checkpoint,64*core.MIB)
+        generated={name:{'sha256':item['sha256'],'bytes':item['bytes'],
+                         'executable':bool(item['mode']&0o111)}
+                   for name,item in produced.items()
+                   if item['kind']=='file' and name not in self.source_manifest}
+        require(0 < len(generated) <= 256 and sum(item['bytes'] for item in generated.values()) <= 16*core.MIB,
+                'Generated project is not bounded')
+        self.generated_manifest=generated
+        self.report['generated_manifest']=self.persist('generated-manifest.json',generated)
+
     def source(self):
-        super().source()
+        generated=getattr(self,'generated_manifest',None)
+        if generated:
+            produced=core.tree_manifest(self.candidate,self.checkpoint,64*core.MIB)
+            actual={name:{'sha256':item['sha256'],'bytes':item['bytes'],
+                          'executable':bool(item['mode']&0o111)}
+                    for name,item in produced.items() if item['kind']=='file'}
+            require({name:value for name,value in actual.items() if name not in generated}==self.source_manifest,
+                    'Integrated candidate source changed')
+            require({name:value for name,value in actual.items() if name in generated}==generated,
+                    'Generated project changed after generation')
+            self.report['candidate_verified']=True
+        else:
+            super().source()
         for name,expected in self.source_manifest.items():
             self.checkpoint();path=self.workspace/name
             require(path.resolve(strict=True)==path and core.file_digest(path,self.checkpoint)==expected['sha256']
