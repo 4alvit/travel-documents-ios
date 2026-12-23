@@ -827,6 +827,10 @@ class BoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'Unknown phase'):hosted.core.Recovery.run_phase(r,'other')
             self.assertEqual(command.call_count,2)
 
+    def xcodegen(self):
+        path = Path(self.root)/'tools'/'xcodegen'; path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text('#!/bin/sh\nexit 0\n'); path.chmod(0o755); return path
+
     def source_fixture(self,r):
         signed,head=self.commit(signed=True);merged,merge=self.commit([BASE,head])
         r.job['GITHUB_SHA']=merge;r.event=self.event(head)
@@ -836,8 +840,15 @@ class BoundaryTests(unittest.TestCase):
             p=r.workspace/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data);p.chmod(0o644)
             oid=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
             tree+='100644 blob '+oid+'\t'+name+'\0'
-        responses={'git-clean':'','git-head':merge+'\n','git-commit':merged,'git-pr-head':signed,'git-tree':tree}
+        responses={'git-clean':'','git-head':merge+'\n','git-commit':merged,'git-pr-head':signed,'git-tree':tree,
+                   'xcodegen-install':str(self.xcodegen()),'generate-project':''}
         r.command=lambda label,*args:responses[label]
+        def generate(label,*args):
+            if label=='generate-project':
+                project=r.candidate/'Tripfolio.xcodeproj';project.mkdir(parents=True,exist_ok=True)
+                (project/'project.pbxproj').write_bytes(b'project')
+            return responses[label]
+        r.command=generate
         return responses
 
     def test_source_snapshot_is_bound_to_actual_git_bytes_and_modes(self):
