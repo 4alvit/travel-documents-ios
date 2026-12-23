@@ -27,5 +27,5 @@
   "minimum_work_free_GiB": 8,
   "maximum_output_GiB": 8,
   "maximum_xcresult_GiB": 2,
-  "project": "checked-in Tripfolio.xcodeproj; no generation or installation in recovery job"
+  "project": "Tripfolio.xcodeproj generated in the journey candidate from project.yml by the pinned installer"
 }
