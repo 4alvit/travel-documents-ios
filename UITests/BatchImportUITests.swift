@@ -1882,9 +1882,15 @@ final class BatchImportUITests: XCTestCase {
         // versions require Open; only accept that control within this picker.
         let open = picker.buttons.matching(NSPredicate(format: "label == %@", "Open")).firstMatch
         do {
-            try await wait("File selection neither completed nor exposed Open", app: app) {
+            // 40s is the largest post-tap system-UI budget this suite already grants
+            // (share-sheet stabilisation, line 1686); the terminal state below is the
+            // same shape of transition and had only the 15s default. The requirement is
+            // unchanged: exactly one of the two states must appear, and neither is a failure.
+            try await wait("File selection neither completed nor exposed Open", app: app, timeout: .seconds(40)) {
                 replace.isHittable || (picker.exists && open.isHittable && open.isEnabled)
             }
+            // Record when it arrived, so the budget can be tightened from measurements.
+            capture(app, "Recovery restore — terminal state after \(selectionStarted.duration(to: .now))")
         } catch let error as BatchTestFailure {
             // The unchanged wait already captured the failing screen and tree.
             captureRecoverySelectionFailure(app: app, picker: picker, navigation: fileNavigation,
