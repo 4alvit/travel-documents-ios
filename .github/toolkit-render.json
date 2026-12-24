@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "venus-os-ci-toolkit/scripts/install_release.py",
-  "revision": "909a3f8a0d3100af95171835ea9c3a45df2c4d86",
+  "revision": "7bfbe9d92582b138fe3c7d27c2b199cb3dfc97cf",
   "channel": "stable",
   "files": {
     ".githooks/commit-msg": "be8170622f15f3fac8f63f93bfb11ba07e69e7499dd8e55dcff05aec9c0828c7",
@@ -36,6 +36,7 @@
     ".github/release-tests/test_release_push_scope.py": "573090324568c31ccd9a78a88d43f8371fc0870c41bfd83937df026565da3f90",
     ".github/release-tests/test_release_state.py": "8154aeba9b74f5684364d999c2aedfa5caf33b73257d08ad6b387863b07f4a25",
     ".github/release-tests/test_release_validation.py": "3132eff82ee123aaabec3f4f8302fbad2888273969b475a596a53d4fea5e0417",
+    ".github/release-tests/test_required_gate_cancellation.py": "3958528103d86801998c35d0bfa9f7b61b30ff8eeaeca41e215b8f6fa9713aed",
     ".github/release-tests/test_runner_preflight.py": "81f795d9bd3dcb7f594f5872e9c13382db6ac66e4ac7ff81088741b60b67822f",
     ".github/release-tests/test_version_fixture.py": "031eb02e3b43b85f61e3487282e20ad10023120bc15a2253ceeb67af37872ac8",
     ".github/release-tests/test_version_plan.py": "b35bf1a106712d6f2effb166be057a4ee0fd04eeb4b0f7afa32281a03e096823",
@@ -48,7 +49,7 @@
     ".github/workflows/quality-gate.yml": "150a0bed56db7e78a0554f01955da177b421a480bae3084a3588eb19271eb750",
     ".github/workflows/release-pipeline.yml": "5c51b8da4ee7f6edcfe0b4e47e299c28526792ebefcc4ff883b638dee2a80e50",
     ".gitignore": "411d60552933c9dd066a88e2537b91e0f356aeff85ac2f85aa0125ddbf1dd274",
-    ".sonarcloud.properties": "d242e339908f85bd949c314e5eab573dc48710d062a0283711be529a797b6f1e",
+    ".sonarcloud.properties": "35fc6ed52a2e3cca88918f052f9622986b50d74d2530eec9daa6b2fd6e67b4e7",
     "RELEASING.md": "1e2caccea6ed5f4f0771b61a9f69cdfc31d6c3be4409bd88d03c14a983def828",
     "docs/VERSIONING.md": "11ba18bd713c9a12b0ca0ca207cef873968b15fd56059688c1f10cab066559f8",
     "docs/release-distribution.md": "0c4c86589e3646def699b8c4b055f0496fa55efa6a8be345f514da575feb4f54",
