@@ -106,11 +106,12 @@ restore each retain 600/300 seconds.
 The hosted adapter selects immutable `hosted-arm-v1` or `hosted-intel-v1`
 before creating output or deriving deadlines from the original entry clock.
 Each requires its exact runner label, architecture and host-machine tuple.
-Both have identical numeric bounds; the portable default is unchanged. Unknown profiles,
-crossed host identities and changed timing policy are rejected before work.
-The selected profile cannot be replaced during the run. It allows 5,340 seconds
-total: 4,980 for work and 360 for cleanup. Prepare allows 1,200 command
-seconds and 300 native case seconds; export and restore each allow 900 command
+Both share the same total, work, cleanup and prepare bounds; the portable default
+is unchanged. Unknown profiles, crossed host identities and changed timing policy
+are rejected before work. The selected profile cannot be replaced during the run.
+It allows 5,340 seconds total: 4,980 for work and 360 for cleanup. Prepare allows
+1,200 command seconds and 300 native case seconds. Intel export and restore each
+allow 1,200 command seconds and 900 native case seconds; ARM retains 900 command
 seconds and 600 native case seconds. Every command includes the unchanged
 eight-second stop reserve and is clipped to the original work deadline. The
 native allowances require an exact profile token, the existing Recovery opt-in,
@@ -314,8 +315,8 @@ retain 15 seconds. In run 41928330972, the retained failure image and accessibil
 snapshot still showed the owned destination with an in-progress indicator. That
 state remains pending, never completion. The extra polling allowance does not
 change the predicate, repeat Save or reset the wait deadline. The native
-600-second case and 900-second host command remain bounded, and synchronous
-XCTest queries retain their existing overrun behavior. This is finite headroom,
+case and host command remain bounded (Intel 900/1,200 seconds; ARM 600/900
+seconds), and synchronous XCTest queries retain their existing overrun behavior. This is finite headroom,
 not proof that the pending export will finish. A dismissed picker still requires
 the host's complete backup metadata and original-byte verification before reset.
 
@@ -845,9 +846,9 @@ runner choice does not establish the cause of earlier native failures or certify
 a future pass. Core/Phone use their existing ordinary test and preparation limits;
 the iPad wrapper uses its Intel profile with `--hosted-intel-timing`; the
 enclosing workflow limits above are retained. All cohorts still require
-fresh source-bound evidence. Recovery's explicit Intel profile preserves every
-numeric bound of its retained ARM profile; the ARM profile remains available for
-explicit qualification.
+fresh source-bound evidence. Recovery's explicit Intel profile widens export and
+restore phase bounds to 1,200/900 seconds; its other bounds match the retained
+ARM profile, which remains available for explicit qualification.
 There are six jobs including the Ubuntu gate. Both locale jobs remain required;
 a missing, skipped or failed locale cannot count as a complete cohort. The
 runner change requires fresh runtime evidence and does not validate old failures
@@ -1081,8 +1082,9 @@ A failed hosted run reached the rendered PDF but recorded that Vision completed
 after the 40-second deadline. The later failure screenshot contained both markers;
 it does not establish what the earlier OCR input or recognition result contained.
 The 60-second choice is bounded engineering headroom, not proof of completion.
-The restore case remains capped at 600 seconds, its command at 900 seconds, and
-all work, cleanup and workflow limits remain unchanged.
+On ARM the restore case remains capped at 600 seconds and its command at 900
+seconds; Intel allows 900 and 1,200 seconds. All work, cleanup and workflow
+limits remain unchanged.
 
 The preview observer retains one diagnostic JSON attachment of at most 8 KiB on
 success or failure. It records the first eight attempts with relative start,

@@ -17,7 +17,7 @@ import uuid
 from types import MappingProxyType
 
 HERE = Path(__file__).resolve().parent
-CORE_SHA = '5fe7743919e0681811fe056e929d7d47ef2fd5112be73ee2d188192866038f1d'
+CORE_SHA = '535581b380f32cfe6a8c6e2066f9255e3b40942ae4e90a93a3d5b23da44d1e87'
 if hashlib.sha256((HERE/'recovery_core.py').read_bytes()).hexdigest() != CORE_SHA:
     raise RuntimeError('Recovery core changed before import')
 spec = importlib.util.spec_from_file_location('hosted_recovery_core',HERE/'recovery_core.py')

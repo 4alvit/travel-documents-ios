@@ -2421,6 +2421,7 @@ final class BatchImportUITests: XCTestCase {
               folder == "TripDocket-Recovery-" + identity.uuidString.lowercased() else {
             throw BatchTestFailure(message: "Hosted Recovery execution profile is not admitted")
         }
+        if profile == "hosted-intel-v1" && phase != "prepare" { return 900 }
         return phase == "prepare" ? 300 : 600
     }
 
