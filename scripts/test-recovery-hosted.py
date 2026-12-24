@@ -411,9 +411,9 @@ class BoundaryTests(unittest.TestCase):
         recovery=workflow.split('  recovery:\n',1)[1].split('\n  gate:\n',1)[0]
         environment=recovery.split('    env:\n',1)[1].split('    steps:\n',1)[0]
         self.assertEqual(environment.splitlines(),[
-            '      TRIPDOCKET_RUNNER_LABEL: macos-15',
+            '      TRIPDOCKET_RUNNER_LABEL: macos-15-intel',
             '      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer'])
-        self.assertIn('    runs-on: macos-15\n    timeout-minutes: 121\n',recovery)
+        self.assertIn('    runs-on: macos-15-intel\n    timeout-minutes: 121\n',recovery)
         checkout=recovery.split('    steps:\n',1)[1].split('      - name:',1)[0]
         self.assertIn('        timeout-minutes: 2\n',checkout)
         generator=recovery.split('      - name: Generate the pinned Xcode project\n',1)[1].split('      - name:',1)[0]
@@ -424,7 +424,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn('        timeout-minutes: 15\n',regressions)
         attempt=recovery.split('      - name: One bounded recovery attempt\n',1)[1].split('      - name:',1)[0]
         self.assertIn('        timeout-minutes: 91\n',attempt)
-        self.assertIn('        run: python3 -B scripts/recovery_hosted.py --run --profile hosted-arm-v1\n',attempt)
+        self.assertIn('        run: python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1\n',attempt)
         evidence=recovery.split('      - name: Recovery evidence\n',1)[1]
         self.assertIn('        if: always()\n        timeout-minutes: 5\n',evidence)
         step_minutes=[int(re.search(r'timeout-minutes: (\d+)',step).group(1))

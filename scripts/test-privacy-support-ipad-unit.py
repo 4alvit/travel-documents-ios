@@ -164,6 +164,13 @@ class DriverTests(unittest.TestCase):
         with self.assertRaises(TypeError): driver.timing['command_seconds'] = 900
         self.assertEqual((driver.work_deadline, driver.final_deadline), (4500, 4860))
 
+    def test_hosted_timing_accepts_release_pipeline_frame(self):
+        environment = self.hosted_environment()
+        environment['GITHUB_WORKFLOW'] = 'Release pipeline'
+        with patch.dict(os.environ, environment, clear=True):
+            policy = ipad.timing_policy('x86_64', 'en-US', True, environment)
+        self.assertEqual(policy['name'], 'hosted-intel-ipad-en-v1')
+
     def test_hosted_timing_rejects_wrong_context_architecture_and_locale_before_output(self):
         environment = self.hosted_environment()
         cases = [(key, 'unexpected') for key in environment] + [('RUNNER_ENVIRONMENT', None)]
@@ -513,10 +520,11 @@ class DriverTests(unittest.TestCase):
         self.assertIn('group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}', workflow)
         self.assertIn('cancel-in-progress: false', workflow)
         ipad_job = workflow.split('  privacy_ipad:\n', 1)[1].split('  recovery:\n', 1)[0]
-        self.assertIn('    runs-on: macos-15\n', ipad_job)
-        self.assertNotIn('macos-15-intel', ipad_job)
-        self.assertIn('test "$RUNNER_ARCH" = ARM64', ipad_job)
-        self.assertIn('test "$(uname -m)" = arm64', ipad_job)
+        self.assertIn('    runs-on: macos-15-intel\n', ipad_job)
+        self.assertNotIn('    runs-on: macos-15\n', ipad_job)
+        self.assertIn('test "$RUNNER_ARCH" = X64', ipad_job)
+        self.assertIn('test "$(uname -m)" = x86_64', ipad_job)
+        self.assertIn('--hosted-intel-timing', ipad_job)
         self.assertIn('DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer', ipad_job)
         self.assertIn('TRIPDOCKET_IPAD_XCODE_VERSION=$(xcodebuild -version)', ipad_job)
         self.assertIn("test \"$TRIPDOCKET_IPAD_XCODE_VERSION\" = $'Xcode 26.2\\nBuild version 17C52'", ipad_job)
@@ -862,17 +870,17 @@ class DriverTests(unittest.TestCase):
             self.assertRegex(independent_lane,r'(?m)^    needs: \[scope\]$')
             self.assertIn("if: ${{ !cancelled() && (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}",independent_lane)
         self.assertIn('fail-fast: false',lane);self.assertIn('max-parallel: 2',lane)
-        for locale,step,job in [('en-US',41,53),('ru-RU',45,57)]:
+        for locale,step,job in [('en-US',83,95),('ru-RU',83,95)]:
             self.assertIn(f'- locale: {locale}\n            step_minutes: {step}\n            job_minutes: {job}',lane)
-            profile=ipad.execution_profile('arm64',locale)
+            profile=ipad.execution_profile('x86_64',locale)
             self.assertEqual(step*60-profile['work_seconds']-profile['cleanup_seconds'],120)
             self.assertEqual(job,2+3+step+2+5)
         self.assertEqual(lane.count('        timeout-minutes: 2\n'),2)
         self.assertIn('        timeout-minutes: 3\n',lane)
         self.assertEqual(lane.count('- locale:'),2)
         self.assertIn('name: iPad privacy and support (${{ matrix.locale }})',lane)
-        self.assertNotIn('--hosted-intel-timing', lane)
-        self.assertIn("""args=(--locale '${{ matrix.locale }}')
+        self.assertIn('--hosted-intel-timing', lane)
+        self.assertIn("""args=(--locale '${{ matrix.locale }}' --hosted-intel-timing)
           bash scripts/test-privacy-support-ipad.sh "${args[@]}"
 """, lane)
         self.assertIn('name: TripDocket-privacy-ipad-${{ matrix.locale }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}',lane)

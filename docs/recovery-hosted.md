@@ -8,13 +8,14 @@ or payment acceptance.
 
 ## Profile and dependencies
 
-The CI job explicitly uses `--profile hosted-arm-v1` on standard `macos-15`.
-Its checked-in `recovery-hosted-arm-profile.json` requires `github-hosted`,
-`ARM64` and Python's `arm64`. The original `recovery-hosted-profile.json` and
-CLI default remain `hosted-intel-v1`, requiring `macos-15-intel`, `X64` and
-`x86_64`. The CLI accepts only these two named profiles, never a caller-supplied
-path. Crossed architecture/profile fields fail before work. Image OS/version
-are recorded; configuration is not evidence that a future host satisfies it.
+The CI job explicitly uses `--profile hosted-intel-v1` on standard
+`macos-15-intel`. Its checked-in `recovery-hosted-profile.json` and CLI default
+require `github-hosted`, `X64` and Python's `x86_64`. The retained
+`recovery-hosted-arm-profile.json` requires `github-hosted`, `ARM64` and
+Python's `arm64`; the CLI accepts only these two named profiles, never a
+caller-supplied path. Crossed architecture/profile fields fail before work.
+Image OS/version are recorded; configuration is not evidence that a future host
+satisfies it.
 
 Earlier ARM acquisition failures motivated Intel. On commit `c1ed0046`,
 Core/Phone ARM jobs passed in [attempt 1](https://github.com/4alvit/travel-documents-ios/actions/runs/42012387988/attempts/1),
@@ -835,16 +836,18 @@ Core has an 85-minute limit, Recovery has 118 minutes, phone guidance has 128 mi
 and each iPad locale has 95 minutes, at most 521 aggregate job-minutes. All five
 jobs can become eligible independently: phone guidance does not consume Core
 outputs, and each iPad locale creates its own checkout, build and owned device
-without consuming Recovery artifacts. Core/purchase and phone guidance now
-request standard `macos-15` ARM runners, as does explicit hosted ARM Recovery;
-both iPad locales retain `macos-15-intel`. All use Xcode 26.2 and SDK-compatible runtime selection.
-The earlier all-Intel configuration followed ARM runner acquisition failures.
-New ARM allocation and toolchain observations justify another bounded run,
-not a claim that ARM resolves the observed native failures. ARM Core/Phone use
-their existing ordinary test and preparation limits without Intel timing tokens;
-the enclosing workflow limits above are retained. All cohorts still require
-fresh source-bound evidence. Recovery's explicit ARM profile preserves every
-numeric bound of its retained Intel profile; its default CLI stays Intel.
+without consuming Recovery artifacts. Core/purchase, phone guidance, Recovery and
+both iPad locales request standard `macos-15-intel` runners. All use Xcode 26.2
+and SDK-compatible runtime selection. The earlier ARM configuration followed
+available ARM producers; the GitHub-hosted `macos-15` ARM pool is now
+capacity-constrained, so the hand-written workflows use the Intel label. This
+runner choice does not establish the cause of earlier native failures or certify
+a future pass. Core/Phone use their existing ordinary test and preparation limits;
+the iPad wrapper uses its Intel profile with `--hosted-intel-timing`; the
+enclosing workflow limits above are retained. All cohorts still require
+fresh source-bound evidence. Recovery's explicit Intel profile preserves every
+numeric bound of its retained ARM profile; the ARM profile remains available for
+explicit qualification.
 There are six jobs including the Ubuntu gate. Both locale jobs remain required;
 a missing, skipped or failed locale cannot count as a complete cohort. The
 runner change requires fresh runtime evidence and does not validate old failures

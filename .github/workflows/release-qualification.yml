@@ -1,5 +1,5 @@
 name: Release qualification
-run-name: "Release qualification: ${{ inputs.mode }} / ${{ inputs.runner || 'macos-15' }}"
+run-name: "Release qualification: ${{ inputs.mode }} / ${{ inputs.runner || 'macos-15-intel' }}"
 on:
   workflow_dispatch:
     inputs:
@@ -9,11 +9,11 @@ on:
         required: true
         options: [batch, biometrics, ordinary-smoke]
       runner:
-        description: Hosted runner architecture (Intel is an explicit contingency)
+        description: Hosted runner architecture (ARM is an explicit contingency)
         type: choice
         required: true
-        default: macos-15
-        options: [macos-15, macos-15-intel]
+        default: macos-15-intel
+        options: [macos-15-intel, macos-15]
       commit:
         description: Ordinary-smoke only; exact reviewed successful-main source SHA
         type: string
@@ -37,7 +37,7 @@ concurrency:
 jobs:
   qualify:
     if: ${{ inputs.mode != 'ordinary-smoke' }}
-    runs-on: ${{ fromJSON('{"macos-15":"macos-15","macos-15-intel":"macos-15-intel"}')[inputs.runner || 'macos-15'] }}
+    runs-on: ${{ fromJSON('{"macos-15":"macos-15","macos-15-intel":"macos-15-intel"}')[inputs.runner || 'macos-15-intel'] }}
     timeout-minutes: ${{ inputs.mode == 'batch' && inputs.runner == 'macos-15-intel' && 68 || 58 }}
     # A successful capture still requires independent xcresult and visual review.
     env:
@@ -49,7 +49,7 @@ jobs:
       - name: Verify selected runner architecture
         timeout-minutes: 1
         env:
-          QUALIFICATION_RUNNER: ${{ inputs.runner || 'macos-15' }}
+          QUALIFICATION_RUNNER: ${{ inputs.runner || 'macos-15-intel' }}
           QUALIFICATION_RUNNER_ARCH: ${{ runner.arch }}
         run: |
           case "$QUALIFICATION_RUNNER:$QUALIFICATION_RUNNER_ARCH:$(uname -m)" in
@@ -80,7 +80,7 @@ jobs:
         timeout-minutes: ${{ inputs.mode == 'batch' && inputs.runner == 'macos-15-intel' && 54 || 44 }}
         env:
           QUALIFICATION_MODE: ${{ inputs.mode }}
-          QUALIFICATION_RUNNER: ${{ inputs.runner || 'macos-15' }}
+          QUALIFICATION_RUNNER: ${{ inputs.runner || 'macos-15-intel' }}
           QUALIFICATION_RUNNER_ARCH: ${{ runner.arch }}
         run: python3 -B scripts/qualify-release.py --mode "$QUALIFICATION_MODE"
       - name: Qualification evidence
@@ -111,7 +111,7 @@ jobs:
       contents: read
       actions: read
     if: ${{ inputs.mode == 'ordinary-smoke' }}
-    runs-on: ${{ fromJSON('{"macos-15":"macos-15","macos-15-intel":"macos-15-intel"}')[inputs.runner || 'macos-15'] }}
+    runs-on: ${{ fromJSON('{"macos-15":"macos-15","macos-15-intel":"macos-15-intel"}')[inputs.runner || 'macos-15-intel'] }}
     timeout-minutes: 32
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -132,7 +132,7 @@ jobs:
         timeout-minutes: 6
         env:
           GH_TOKEN: ${{ github.token }}
-          SMOKE_RUNNER: ${{ inputs.runner || 'macos-15' }}
+          SMOKE_RUNNER: ${{ inputs.runner || 'macos-15-intel' }}
           CANDIDATE_COMMIT: ${{ inputs.commit }}
           CANDIDATE_RUN_ID: ${{ inputs.ci_run_id }}
           CANDIDATE_ARTIFACT_ID: ${{ inputs.artifact_id }}

@@ -27,7 +27,7 @@ jobs:
     needs: [scope]
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Swift, hosted tests and purchase UI
-    runs-on: macos-15
+    runs-on: macos-15-intel
     # 85m = checkout2 + toolchain5 + toolchain evidence2 + selector2
     #       + Verify10 + package2 + integration45 + cancellation5
     #       + raw evidence3 + optional extraction3/upload2 + Simulator2 + finalization2.
@@ -133,7 +133,7 @@ jobs:
     name: Accessibility, localization and guidance UI
     # Independent checkout and Simulator; the final gate still requires every cohort.
     if: ${{ !cancelled() && (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     # 108m integration covers1480s bootstrap +4380s case ceilings +600s other work,
     # plus20s rounding; other work is an engineering allocation, not a guarantee.
     # Hosted Phone case limits preserve all assertions, captures and cleanup.
@@ -204,12 +204,12 @@ jobs:
       matrix:
         include:
           - locale: en-US
-            step_minutes: 41
-            job_minutes: 53
+            step_minutes: 83
+            job_minutes: 95
           - locale: ru-RU
-            step_minutes: 45
-            job_minutes: 57
-    runs-on: macos-15
+            step_minutes: 83
+            job_minutes: 95
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     timeout-minutes: ${{ matrix.job_minutes }}
@@ -221,19 +221,19 @@ jobs:
       - name: Toolchain
         timeout-minutes: 3
         run: |
-          test "$RUNNER_ARCH" = ARM64
-          test "$(uname -m)" = arm64
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
           TRIPDOCKET_IPAD_XCODE_VERSION=$(xcodebuild -version)
           printf '%s\n' "$TRIPDOCKET_IPAD_XCODE_VERSION"
           test "$TRIPDOCKET_IPAD_XCODE_VERSION" = $'Xcode 26.2\nBuild version 17C52'
           swift --version
           brew install xcodegen
       - name: Owned iPad guidance (${{ matrix.locale }})
-        # ARM work: EN 36m / RU 40m, plus 3m cleanup + 2m finalization headroom.
-        # Job: checkout 2 + toolchain 3 + driver 41/45 + upload 2 + cancellation 5.
+        # Intel work: EN 75m / RU 75m, plus 6m cleanup + 2m finalization headroom.
+        # Job: checkout 2 + toolchain 3 + driver 83 + upload 2 + cancellation 5.
         timeout-minutes: ${{ matrix.step_minutes }}
         run: |
-          args=(--locale '${{ matrix.locale }}')
+          args=(--locale '${{ matrix.locale }}' --hosted-intel-timing)
           bash scripts/test-privacy-support-ipad.sh "${args[@]}"
       - name: iPad test evidence
         if: always()
@@ -249,10 +249,10 @@ jobs:
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Free backup and recovery
     # 121m = checkout 2 + generator 3 + regressions 15 + native 91 + evidence 5 + cancellation 5.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 121
     env:
-      TRIPDOCKET_RUNNER_LABEL: macos-15
+      TRIPDOCKET_RUNNER_LABEL: macos-15-intel
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -286,7 +286,7 @@ jobs:
         env:
           TRIPDOCKET_RUNNER_ARCH: ${{ runner.arch }}
           TRIPDOCKET_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: python3 -B scripts/recovery_hosted.py --run --profile hosted-arm-v1
+        run: python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1
       - name: Recovery evidence
         if: always()
         timeout-minutes: 5

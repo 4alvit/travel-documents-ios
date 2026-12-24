@@ -292,8 +292,8 @@ class Guards(unittest.TestCase):
 
     def test_manual_runner_choice_is_closed_and_architecture_check_runs_before_capture(self):
         workflow=(Path(__file__).parent.parent/".github/workflows/release-qualification.yml").read_text()
-        self.assertIn("default: macos-15\n        options: [macos-15, macos-15-intel]", workflow)
-        match=re.search(r"runs-on: \$\{\{ fromJSON\('([^']+)'\)\[inputs.runner \|\| 'macos-15'\] \}\}",workflow)
+        self.assertIn("default: macos-15-intel\n        options: [macos-15-intel, macos-15]", workflow)
+        match=re.search(r"runs-on: \$\{\{ fromJSON\('([^']+)'\)\[inputs.runner \|\| 'macos-15-intel'\] \}\}",workflow)
         self.assertIsNotNone(match)
         self.assertEqual(json.loads(match[1]),{"macos-15":"macos-15","macos-15-intel":"macos-15-intel"})
         for invalid in ("self-hosted", "macos-26", "", "$(touch injected)"):
@@ -310,7 +310,7 @@ class Guards(unittest.TestCase):
             self.assertEqual(result.returncode==0,ok,(label,arch,machine,result.stderr))
         self.assertLess(workflow.index("Verify selected runner architecture"),workflow.index("Capture selected suite"))
         capture=workflow.split("      - name: Capture selected suite for review\n",1)[1].split("      - name:",1)[0]
-        for declaration in ("QUALIFICATION_RUNNER: ${{ inputs.runner || 'macos-15' }}", "QUALIFICATION_RUNNER_ARCH: ${{ runner.arch }}"):
+        for declaration in ("QUALIFICATION_RUNNER: ${{ inputs.runner || 'macos-15-intel' }}", "QUALIFICATION_RUNNER_ARCH: ${{ runner.arch }}"):
             self.assertIn(declaration,capture)
         self.assertIn("    timeout-minutes: ${{ inputs.mode == 'batch' && inputs.runner == 'macos-15-intel' && 68 || 58 }}",workflow)
         self.assertIn("        timeout-minutes: ${{ inputs.mode == 'batch' && inputs.runner == 'macos-15-intel' && 54 || 44 }}",capture)
@@ -1913,7 +1913,7 @@ class Guards(unittest.TestCase):
         self.assertIn("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",workflow)
         self.assertEqual(set(q.MODES),{"batch","biometrics"})
         self.assertIn("DEVELOPER_DIR: " + q.DEVELOPER_DIR, workflow)
-        self.assertIn("run-name: \"Release qualification: ${{ inputs.mode }} / ${{ inputs.runner || 'macos-15' }}\"", workflow)
+        self.assertIn("run-name: \"Release qualification: ${{ inputs.mode }} / ${{ inputs.runner || 'macos-15-intel' }}\"", workflow)
         self.assertIn("python3 -B scripts/test-batch-scroll-container.py", workflow)
         ci=(Path(__file__).parent.parent/".github/workflows/ci.yml").read_text()
         self.assertIn('--validate-schemas', ci)
