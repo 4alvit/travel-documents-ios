@@ -53,11 +53,18 @@ TIMING_ENV_KEYS = tuple(prefix + name for prefix in ("", "TEST_RUNNER_", "SIMCTL
                         for name in ("TRIPDOCKET_IPAD_TIMING", "TRIPDOCKET_PHONE_TIMING"))
 HOSTED_TIMING_CONTEXT = {"GITHUB_ACTIONS": "true", "RUNNER_OS": "macOS", "RUNNER_ARCH": "X64",
                          "RUNNER_ENVIRONMENT": "github-hosted", "GITHUB_JOB": "privacy_ipad",
-                         "GITHUB_WORKFLOW": "CI", "GITHUB_REPOSITORY": "4alvit/travel-documents-ios"}
+                         "GITHUB_REPOSITORY": "4alvit/travel-documents-ios"}
+HOSTED_TIMING_WORKFLOWS = ("CI", "Release pipeline")
 
 
 def require_clean_timing_environment(environment):
     require(not any(key in environment for key in TIMING_ENV_KEYS), "Inherited Phone/iPad timing token")
+
+
+def require_hosted_timing_context(environment):
+    require(all(environment.get(key) == value for key, value in HOSTED_TIMING_CONTEXT.items())
+            and environment.get("GITHUB_WORKFLOW") in HOSTED_TIMING_WORKFLOWS,
+            "Hosted timing requires the exact GitHub-hosted iPad CI context")
 
 
 def timing_policy(architecture, locale, hosted, environment):
@@ -65,8 +72,7 @@ def timing_policy(architecture, locale, hosted, environment):
     require(type(hosted) is bool, "Invalid hosted timing opt-in")
     if hosted:
         require(architecture == "x86_64" and locale in ("en-US", "ru-RU"), "Hosted timing requires a supported Intel iPad locale")
-        require(all(environment.get(key) == value for key, value in HOSTED_TIMING_CONTEXT.items()),
-                "Hosted timing requires the exact GitHub-hosted iPad CI context")
+        require_hosted_timing_context(environment)
     token = ("hosted-intel-ipad-ru-v1" if locale == "ru-RU" else "hosted-intel-ipad-en-v1") if hosted else None
     return MappingProxyType({"name": token if hosted else "default",
                              "xcode_case_max_seconds": (1500 if locale == "ru-RU" else 1200) if hosted else 480,
@@ -370,7 +376,8 @@ class Driver:
             require(label == self.case[0] + "-test" and list(argv[:2]) == ["xcodebuild", "test-without-building"],
                     "Timing token is restricted to the selected native test command")
             if self.timing["runner_token"] is not None:
-                require(all(environment.get(key) == value for key, value in HOSTED_TIMING_CONTEXT.items()),
+                require(all(environment.get(key) == value for key, value in HOSTED_TIMING_CONTEXT.items())
+                        and environment.get("GITHUB_WORKFLOW") in HOSTED_TIMING_WORKFLOWS,
                         "Hosted timing context changed before native execution")
                 environment["TEST_RUNNER_TRIPDOCKET_IPAD_TIMING"] = self.timing["runner_token"]
         limit = self.phase_limit()

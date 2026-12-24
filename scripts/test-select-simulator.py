@@ -230,6 +230,22 @@ else: raise RuntimeError('Unexpected native command: ' + repr(args))""",
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(Path(str(self.output) + ".env").read_text()), {})
 
+    def test_release_pipeline_frame_keeps_hosted_intel_timing(self):
+        self.env.update(GITHUB_ACTIONS="true", RUNNER_OS="macOS", RUNNER_ARCH="X64",
+                        RUNNER_ENVIRONMENT="github-hosted", GITHUB_WORKFLOW="Release pipeline",
+                        GITHUB_JOB="ui_guidance", GITHUB_REPOSITORY="4alvit/travel-documents-ios",
+                        FAKE_ARCH="x86_64")
+        (self.root / "scripts/prepare-guidance-files.py").write_text("pass\n")
+        result = self.run_script("--require-sdk-match", "--prepare-files", "--cohort", "ui-guidance")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(Path(str(self.output) + ".env").read_text()),
+                         {"TEST_RUNNER_TRIPDOCKET_PHONE_TIMING": "hosted-intel-phone-v1"})
+        self.env.update(GITHUB_JOB="validate")
+        result = self.run_script("--require-sdk-match", "--cohort", "core-purchase")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(Path(str(self.output) + ".env").read_text()),
+                         {"TEST_RUNNER_TRIPDOCKET_CORE_TIMING": "hosted-intel-core-v1"})
+
     def test_hosted_phone_rejects_inherited_tokens_and_crossed_host_before_tools(self):
         for name in ["TEST_RUNNER_TRIPDOCKET_PHONE_TIMING", "TRIPDOCKET_PHONE_TIMING",
                      "SIMCTL_CHILD_TRIPDOCKET_PHONE_TIMING"]:

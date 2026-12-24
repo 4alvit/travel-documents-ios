@@ -44,7 +44,7 @@ Select the exact reviewed source SHA, successful CI run ID and Simulator artifac
 
 ```sh
 gh workflow run release-qualification.yml --ref main \
-  -f mode=ordinary-smoke -f runner=macos-15 \
+  -f mode=ordinary-smoke -f runner=macos-15-intel \
   -f commit=REVIEWED_MAIN_SHA -f ci_run_id=SUCCESSFUL_CI_RUN_ID \
   -f artifact_id=EXACT_SIMULATOR_ARTIFACT_ID
 ```
@@ -54,7 +54,7 @@ the application artifact must still come from successful main history. The
 orchestrator commit/workflow identity and the artifact's application source are
 recorded separately. A dispatcher branch is never described as the app's source.
 The architecture must match the payload: ordinary main CI currently produces an
-Arm Simulator app, so `macos-15` is the normal choice. There is no architecture,
+Intel Simulator app, so `macos-15-intel` is the normal choice. There is no architecture,
 SDK/runtime or device fallback. The selected hosted image must provide the exact
 Xcode 26.2 (17C52) and iOS 26.2 runtime build 23C54; unavailable tools fail closed.
 
@@ -371,23 +371,21 @@ test result. Both profiles require an SDK match. Ordinary CI and the default
 Xcode 27.1 review below must still establish actual results and warnings.
 
 Core/purchase tests, phone guidance and the Release preview use Xcode 26.2
-(17C52). Core/purchase and phone guidance request standard `macos-15` ARM
-runners. Recovery explicitly selects `hosted-arm-v1` on `macos-15`, and both
-iPad guidance locales use `macos-15` with their existing ARM profile. Swift
-CodeQL retains `macos-15-intel` (x86_64). Earlier ARM runner acquisition failures
-motivated the Intel capacity contingency; it was not an iPad architecture
-coverage requirement. Repeated Intel pre-build closure stalls in
-[#42](https://github.com/4alvit/travel-documents-ios/issues/42), together with
-available ARM producers, motivate returning iPad guidance to ARM. This runner
-choice does not establish the cause of those stalls or certify a future pass.
-The Core/Phone/iPad ARM jobs use their existing ordinary test and preparation
-limits, without Intel timing tokens. Core/Phone enclosing workflow limits remain
-unchanged. The iPad wrapper now follows its existing ARM work/cleanup profile as
-specified below. All test cases and assertions remain unchanged.
-Recovery requires the exact `ARM64`/`arm64` hosted context
-for its explicit ARM profile, retaining the Intel profile and CLI default. Each cohort requires fresh evidence for the current source;
-no previous architecture result is inherited. Neither runner class guarantees
-available hosted capacity.
+(17C52). Core/purchase, phone guidance, Recovery and both iPad guidance locales
+request standard `macos-15-intel` (x86_64) runners. Recovery explicitly selects
+`hosted-intel-v1` on `macos-15-intel`, and both iPad guidance locales use the
+Intel profile with `--hosted-intel-timing`. Swift CodeQL retains
+`macos-15-intel` (x86_64). The GitHub-hosted `macos-15` ARM pool is
+capacity-constrained, so the hand-written workflows use the Intel label; the
+ARM profiles remain available for explicit qualification. This runner choice
+does not establish the cause of earlier native failures or certify a future
+pass. The Core/Phone/iPad Intel jobs use their existing ordinary test and
+preparation limits; the iPad wrapper follows its Intel work/cleanup profile as
+specified below. All test cases and assertions remain unchanged. Recovery
+requires the exact `X64`/`x86_64` hosted context for its explicit Intel profile,
+retaining the ARM profile for explicit qualification. Each cohort requires fresh
+evidence for the current source; no previous architecture result is inherited.
+Neither runner class guarantees available hosted capacity.
 Both iPhone test jobs require a unique available runtime matching that Xcode's
 Simulator SDK, with a compatible iPhone and host architecture. A supplied device
 UUID must satisfy the same checks; there is no fallback to another runtime.
@@ -730,8 +728,8 @@ requires fresh full CI, exact-source artifact checks and release qualification.
 Earlier compiler results are not acceptance of the new binary. Local
 `test-simulator.sh` behavior is unchanged unless `--require-sdk-match` is passed.
 
-Manual release qualification defaults to `macos-15`. Its explicit
-`macos-15-intel` choice is a capacity contingency, never an automatic retry or
+Manual release qualification defaults to `macos-15-intel`. Its explicit
+`macos-15` choice is a capacity contingency, never an automatic retry or
 fallback. The runner label must match its actual architecture. Both choices
 retain Xcode 26.2/17C52 and SDK 26.2; Intel additionally requires the installed
 26.2 runtime to report build 23C54 before device creation. The official
@@ -741,9 +739,9 @@ job's runtime build or successful execution. Acceptance still requires its own
 live preflight, exact source/product evidence, native results, cleanup and
 independent 27.1 review. Existing Arm results do not certify Intel execution.
 The Core/Release producer, Recovery, ordinary phone guidance and both iPad
-guidance locales use `macos-15` ARM runners; Swift CodeQL retains `macos-15-intel`.
-Each new candidate requires fresh results for its selected runner profiles;
-earlier results do not qualify the new candidate.
+guidance locales use `macos-15-intel` runners; Swift CodeQL retains
+`macos-15-intel`. Each new candidate requires fresh results for its selected
+runner profiles; earlier results do not qualify the new candidate.
 
 Successful hosted capture has status `captured_pending_review`, never `passed`.
 It requires successful native execution, exact case counts and device identity,
