@@ -46,7 +46,8 @@ jobs:
           xcodebuild -version | tee build/ci-toolchain/xcode.txt
           test "$(cat build/ci-toolchain/xcode.txt)" = $'Xcode 26.2\nBuild version 17C52'
           swift --version | tee build/ci-toolchain/swift.txt
-          brew install xcodegen
+          xcodegen_binary="$(python3 scripts/install-xcodegen.py)"
+          echo "$(dirname "$xcodegen_binary")" >> "$GITHUB_PATH"
       - name: Simulator selector regression checks
         timeout-minutes: 2
         run: |
