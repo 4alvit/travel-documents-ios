@@ -251,8 +251,10 @@ class BoundaryTests(unittest.TestCase):
                          {k:v for k,v in PROFILE.items() if k not in changed})
         intel = hosted.core.execution_profile('hosted-intel-v1')
         arm = hosted.core.execution_profile('hosted-arm-v1')
-        self.assertEqual({k:v for k,v in arm.items() if k not in ('name', 'ui_profile')},
-                         {k:v for k,v in intel.items() if k not in ('name', 'ui_profile')})
+        self.assertEqual({k:v for k,v in arm.items() if k not in ('name', 'ui_profile', 'phase_case_seconds', 'phase_command_seconds')},
+                         {k:v for k,v in intel.items() if k not in ('name', 'ui_profile', 'phase_case_seconds', 'phase_command_seconds')})
+        self.assertEqual((arm['phase_case_seconds'], arm['phase_command_seconds']), (600, 900))
+        self.assertEqual((intel['phase_case_seconds'], intel['phase_command_seconds']), (900, 1200))
         for label in ('macos-15', 'macos-15-intel'):
             for arch in ('ARM64', 'X64'):
                 for machine in ('arm64', 'x86_64'):
@@ -703,7 +705,7 @@ class BoundaryTests(unittest.TestCase):
         with patch.object(r,'preserve_result',return_value=r.out/'copy.xcresult'), \
              patch.object(r,'read_result',side_effect=read),patch.object(r,'app_state'), \
              patch.object(r,'verify_folder'),patch.object(r,'authorize_restore'):
-            for phase,command_seconds,native_seconds in [('prepare',1200,300),('export',900,600),('restore',900,600)]:
+            for phase,command_seconds,native_seconds in [('prepare',1200,300),('export',1200,900),('restore',1200,900)]:
                 hosted.core.Recovery.run_phase(r,phase)
                 row=r.report['commands'][-1];budget=r.report['phase_budget'][phase]
                 self.assertEqual(row['requested_cap_seconds'],command_seconds)

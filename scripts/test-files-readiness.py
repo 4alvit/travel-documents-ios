@@ -414,7 +414,7 @@ class RecoveryNativeFolderModeTests(unittest.TestCase):
 
     def test_hosted_native_allowances_require_exact_debug_intel_opt_in(self):
         environment = self.environment() | {'TRIPDOCKET_RECOVERY_EXECUTION_PROFILE': 'hosted-intel-v1'}
-        for phase, expected in (('prepare', '300.0'), ('export', '600.0'), ('restore', '600.0')):
+        for phase, expected in (('prepare', '300.0'), ('export', '900.0'), ('restore', '900.0')):
             current = environment | {'TRIPDOCKET_RECOVERY_PHASE': phase}
             with self.subTest(phase=phase):
                 self.assertEqual(self.allowance(current, phase), expected)

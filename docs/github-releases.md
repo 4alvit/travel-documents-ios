@@ -462,10 +462,11 @@ remains historical evidence. The later 780-second run confirmed its owned group
 absent and its leader reaped; neither result proves the startup delay fixed.
 Standalone Recovery retains its 780-second prepare command, 600-second later
 commands and 180/300-second native allowances. The hosted adapter selects
-immutable `hosted-intel-v1` or explicit `hosted-arm-v1`, with identical numeric
-bounds and architecture-specific admission, before deriving deadlines from
-its original clock: 4,980 seconds of work plus 360 for cleanup, prepare command/case
-caps of 1,200/300 seconds and export/restore caps of 900/600 seconds. Commands
+immutable `hosted-intel-v1` or explicit `hosted-arm-v1`, with architecture-specific
+admission, before deriving deadlines from its original clock: 4,980 seconds of
+work plus 360 for cleanup and prepare command/case caps of 1,200/300 seconds.
+Intel export/restore caps are 1,200 command/900 native case seconds; ARM retains
+900/600 seconds. Commands
 retain their eight-second stop reserve. Hosted cleanup alone allows 90 seconds
 per owned shutdown/delete action and 60 per recovery/final inventory query;
 unresolved ownership still prevents later commands and cleanup acceptance.
