@@ -29,11 +29,11 @@ PROFILE_FILES = MappingProxyType({
     'hosted-arm-v1': HERE/'recovery-hosted-arm-profile.json',
 })
 # The gate runs this job twice: stand-alone from ci.yml, and called by the release
-# pipeline. The observed frames are ('CI','recovery') and
-# ('Release pipeline','recovery') -- GITHUB_WORKFLOW names the workflow that
+# pipeline. The observed frames are ('CI','recovery'), ('Quality gate','recovery')
+# and ('Release pipeline','recovery') -- GITHUB_WORKFLOW names the workflow that
 # triggered the run, GITHUB_JOB this repository's own job id -- so the accepted set
-# is those two and nothing else. The refusal prints the frame it saw.
-JOB_IDENTITIES = frozenset({('CI','recovery'),('Release pipeline','recovery')})
+# is those three and nothing else. The refusal prints the frame it saw.
+JOB_IDENTITIES = frozenset({('CI','recovery'),('Quality gate','recovery'),('Release pipeline','recovery')})
 PROFILE_HOSTS = MappingProxyType({
     'hosted-intel-v1': ('macos-15-intel', 'X64', 'x86_64', 'github-hosted'),
     'hosted-arm-v1': ('macos-15', 'ARM64', 'arm64', 'github-hosted'),

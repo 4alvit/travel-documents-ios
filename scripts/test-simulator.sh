@@ -30,7 +30,7 @@ fi
 TRIPFOLIO_HOSTED_CORE_TIMING=0
 TRIPFOLIO_HOSTED_PHONE_TIMING=0
 if [[ "$TRIPFOLIO_PREPARE_FILES" == 1 && "${RUNNER_ARCH:-}" == X64 ]]; then
-  if [[ "${RUNNER_OS:-}" != macOS || "${RUNNER_ENVIRONMENT:-}" != github-hosted || ( "${GITHUB_WORKFLOW:-}" != CI && "${GITHUB_WORKFLOW:-}" != "Release pipeline" ) || "${GITHUB_JOB:-}" != ui_guidance || "${GITHUB_REPOSITORY:-}" != 4alvit/travel-documents-ios || "$(uname -m)" != x86_64 ]]; then
+  if [[ "${RUNNER_OS:-}" != macOS || "${RUNNER_ENVIRONMENT:-}" != github-hosted || ( "${GITHUB_WORKFLOW:-}" != CI && "${GITHUB_WORKFLOW:-}" != "Quality gate" && "${GITHUB_WORKFLOW:-}" != "Release pipeline" ) || "${GITHUB_JOB:-}" != ui_guidance || "${GITHUB_REPOSITORY:-}" != 4alvit/travel-documents-ios || "$(uname -m)" != x86_64 ]]; then
     echo "Hosted Phone timing requires the exact Intel CI runner" >&2
     exit 2
   fi
@@ -50,7 +50,7 @@ if [[ $# -ne 0 ]]; then
   case "$2" in
     core-purchase)
       if [[ "$TRIPFOLIO_REQUIRE_SDK_MATCH" == 1 && "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ARCH:-}" == X64 ]]; then
-        if [[ "${RUNNER_OS:-}" != macOS || "${RUNNER_ENVIRONMENT:-}" != github-hosted || ( "${GITHUB_WORKFLOW:-}" != CI && "${GITHUB_WORKFLOW:-}" != "Release pipeline" ) || "${GITHUB_JOB:-}" != validate || "${GITHUB_REPOSITORY:-}" != 4alvit/travel-documents-ios || "$(uname -m)" != x86_64 ]]; then
+        if [[ "${RUNNER_OS:-}" != macOS || "${RUNNER_ENVIRONMENT:-}" != github-hosted || ( "${GITHUB_WORKFLOW:-}" != CI && "${GITHUB_WORKFLOW:-}" != "Quality gate" && "${GITHUB_WORKFLOW:-}" != "Release pipeline" ) || "${GITHUB_JOB:-}" != validate || "${GITHUB_REPOSITORY:-}" != 4alvit/travel-documents-ios || "$(uname -m)" != x86_64 ]]; then
           echo "Hosted Core timing requires the exact Intel CI runner" >&2
           exit 2
         fi
