@@ -58,7 +58,9 @@ jobs:
           esac
       - name: Prepare XcodeGen
         timeout-minutes: 3
-        run: brew install xcodegen
+        run: |
+          xcodegen_binary="$(python3 scripts/install-xcodegen.py)"
+          echo "$(dirname "$xcodegen_binary")" >> "$GITHUB_PATH"
       - name: Verify qualification guards
         timeout-minutes: 5
         run: |
