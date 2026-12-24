@@ -27,7 +27,7 @@ WORK, STOP, WRITE = 1080, 30, 10
 # Stand-alone in ci.yml, and called by the release pipeline. Those are the two
 # observed frames -- GITHUB_WORKFLOW names the triggering workflow, GITHUB_JOB this
 # repository's own job id -- and the refusal prints the frame it saw.
-GUIDANCE_IDENTITIES = frozenset({("CI", "ui_guidance"), ("Release pipeline", "ui_guidance")})
+GUIDANCE_IDENTITIES = frozenset({("CI", "ui_guidance"), ("Quality gate", "ui_guidance"), ("Release pipeline", "ui_guidance")})
 
 EXECUTION_PROFILES = MappingProxyType({
     "arm64": MappingProxyType({"name": "default", "architecture": "arm64",

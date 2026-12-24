@@ -54,7 +54,7 @@ TIMING_ENV_KEYS = tuple(prefix + name for prefix in ("", "TEST_RUNNER_", "SIMCTL
 HOSTED_TIMING_CONTEXT = {"GITHUB_ACTIONS": "true", "RUNNER_OS": "macOS", "RUNNER_ARCH": "X64",
                          "RUNNER_ENVIRONMENT": "github-hosted", "GITHUB_JOB": "privacy_ipad",
                          "GITHUB_REPOSITORY": "4alvit/travel-documents-ios"}
-HOSTED_TIMING_WORKFLOWS = ("CI", "Release pipeline")
+HOSTED_TIMING_WORKFLOWS = ("CI", "Quality gate", "Release pipeline")
 
 
 def require_clean_timing_environment(environment):

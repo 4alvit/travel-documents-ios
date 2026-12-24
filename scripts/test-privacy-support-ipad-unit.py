@@ -164,12 +164,14 @@ class DriverTests(unittest.TestCase):
         with self.assertRaises(TypeError): driver.timing['command_seconds'] = 900
         self.assertEqual((driver.work_deadline, driver.final_deadline), (4500, 4860))
 
-    def test_hosted_timing_accepts_release_pipeline_frame(self):
+    def test_hosted_timing_accepts_quality_gate_and_release_pipeline_frames(self):
         environment = self.hosted_environment()
-        environment['GITHUB_WORKFLOW'] = 'Release pipeline'
-        with patch.dict(os.environ, environment, clear=True):
-            policy = ipad.timing_policy('x86_64', 'en-US', True, environment)
-        self.assertEqual(policy['name'], 'hosted-intel-ipad-en-v1')
+        for workflow in ('Quality gate', 'Release pipeline'):
+            with self.subTest(workflow=workflow):
+                environment['GITHUB_WORKFLOW'] = workflow
+                with patch.dict(os.environ, environment, clear=True):
+                    policy = ipad.timing_policy('x86_64', 'en-US', True, environment)
+                self.assertEqual(policy['name'], 'hosted-intel-ipad-en-v1')
 
     def test_hosted_timing_rejects_wrong_context_architecture_and_locale_before_output(self):
         environment = self.hosted_environment()

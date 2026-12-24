@@ -60,7 +60,7 @@ jobs:
         timeout-minutes: 3
         run: |
           xcodegen_binary="$(python3 scripts/install-xcodegen.py)"
-          echo "$(dirname "$xcodegen_binary")" >> "$GITHUB_PATH"
+          dirname "$xcodegen_binary" >> "$GITHUB_PATH"
       - name: Verify qualification guards
         timeout-minutes: 5
         run: |
