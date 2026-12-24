@@ -106,6 +106,9 @@ if [[ "$TRIPFOLIO_REQUIRE_SDK_MATCH" == 1 ]]; then
   if [[ "$TRIPFOLIO_PREPARE_FILES" == 1 ]]; then
     # Explicit preinitialized-provider coverage; not cold first-use acceptance.
     python3 -B scripts/prepare-guidance-files.py --selection-directory "$TRIPFOLIO_SELECTION_DIR"
+    # Let the main xcodebuild boot the prepared device so Xcode initializes its
+    # test services; the provider data container persists across the reboot.
+    xcrun simctl shutdown "$TRIPFOLIO_SIMULATOR_ID"
   fi
 elif [[ -z "${TRIPFOLIO_SIMULATOR_ID:-}" ]]; then
   TRIPFOLIO_SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
@@ -132,7 +135,7 @@ if [[ "$TRIPFOLIO_HOSTED_CORE_TIMING" == 1 ]]; then
 fi
 xcodebuild -project Tripfolio.xcodeproj -scheme Tripfolio \
   -configuration Debug -destination "platform=iOS Simulator,id=$TRIPFOLIO_SIMULATOR_ID" \
-  -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+  -destination-timeout 300 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
   -collect-test-diagnostics never \
   -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance "$MAXIMUM_TEST_SECONDS" \
   -derivedDataPath build/DerivedData \
