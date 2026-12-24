@@ -417,8 +417,11 @@ and the resulting state. Final checks still reject changes to any other device.
 The preparation creates no backup or Files folder and does not erase or delete
 the selected device. Its separate result bundle records this case; the following
 guidance cohort retains its own result bundle and reuses the same build products.
-The preparation receipt distinguishes owned host-command cleanup from the
-Simulator services that remain running for the tests. If the failed warm-boot
+After preparation verifies the provider and Booted state, the guidance wrapper
+shuts the selected device down so the main `xcodebuild` boots it and initializes
+its test services; the provider data container persists across the reboot. The
+preparation receipt distinguishes owned host-command cleanup from the Simulator
+services that remain running for the tests. If the failed warm-boot
 child's first stop cannot probe its group because of `EPERM`, final cleanup may
 observe that same owned child until the original cleanup deadline. It sends no
 further signal or command. Only a fresh reap result and positive group absence

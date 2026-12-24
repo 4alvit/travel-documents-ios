@@ -137,6 +137,8 @@ if args == ['--sdk', 'iphonesimulator', '--show-sdk-version']: print('26.2')
 elif args[:2] == ['simctl', 'list']:
     name = {'runtimes':'runtimes.json', 'devicetypes':'device-types.json', 'devices':'devices.json'}[args[2]]
     print((Path(os.environ['FAKE_SIM_INVENTORY']) / name).read_text())
+elif args[:2] == ['simctl', 'shutdown']:
+    pass
 else: raise RuntimeError('Unexpected native command: ' + repr(args))""",
         }
         for name, body in tools.items():

@@ -914,7 +914,10 @@ Both preparation commands retain the 180-second native allowance. The Intel
 increase addresses an outer command timeout before the native allowance elapsed;
 it does not change native assertions or guarantee completion. All commands share
 the original work deadline and must clip to it, including the later warm boot.
-The nine required native case allowances total 4,380 seconds. The step allocates
+After preparation verifies the provider and Booted state, the guidance wrapper
+shuts the selected device down so the main `xcodebuild` boots it and initializes
+its test services; the provider data container persists across the reboot. The
+nine required native case allowances total 4,380 seconds. The step allocates
 600 seconds for selection, generation, main build/session startup, transitions
 and result finalization, plus 20 seconds for rounding. This is an engineering
 allocation rather than a measured worst-case guarantee. The explicit Phone
