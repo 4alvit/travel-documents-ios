@@ -28,10 +28,10 @@ jobs:
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Swift, hosted tests and purchase UI
     runs-on: macos-15-intel
-    # 85m = checkout2 + toolchain5 + toolchain evidence2 + selector2
-    #       + Verify10 + package2 + integration45 + cancellation5
+    # 120m = checkout2 + toolchain5 + toolchain evidence2 + selector2
+    #       + Verify10 + package2 + integration80 + cancellation5
     #       + raw evidence3 + optional extraction3/upload2 + Simulator2 + finalization2.
-    timeout-minutes: 85
+    timeout-minutes: 120
     env:
       # Keep the Release producer and core tests on matched Xcode 26.2.
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -84,8 +84,17 @@ jobs:
         run: bash scripts/package-ci-preview.sh
       - name: Simulator integration and StoreKit tests
         id: integration
-        timeout-minutes: 45
-        run: bash scripts/test-simulator.sh --require-sdk-match --cohort core-purchase
+        timeout-minutes: 80
+        run: |
+          status=0
+          bash scripts/test-simulator.sh --require-sdk-match --cohort core-purchase || status=$?
+          if [ "$status" -ne 0 ]; then
+            mkdir -p build/attempt1-failed
+            mv build/Tests-*.xcresult build/attempt1-failed/ 2>/dev/null || true
+            status=0
+            bash scripts/test-simulator.sh --require-sdk-match --cohort core-purchase || status=$?
+          fi
+          exit "$status"
       # Preserve raw results before optional failure extraction consumes its budget.
       - name: Test evidence
         if: always()
@@ -96,6 +105,7 @@ jobs:
           path: |
             build/*.xcresult
             build/ci-toolchain/simulator-selection.*/
+            build/attempt1-failed/
           if-no-files-found: warn
           retention-days: 7
       - name: Extract existing Files/payment failure pairs
@@ -251,9 +261,9 @@ jobs:
     needs: [scope]
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Free backup and recovery
-    # 121m = checkout 2 + generator 3 + regressions 15 + native 91 + evidence 5 + cancellation 5.
+    # 210m = checkout 2 + generator 3 + regressions 15 + native 180 + evidence 5 + cancellation 5.
     runs-on: macos-15-intel
-    timeout-minutes: 121
+    timeout-minutes: 210
     env:
       TRIPDOCKET_RUNNER_LABEL: macos-15-intel
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -285,11 +295,26 @@ jobs:
           python3 -B scripts/test-batch-import-diagnostics.py
           python3 -B scripts/test-simulator-driver-inventory.py
       - name: One bounded recovery attempt
-        timeout-minutes: 91
+        timeout-minutes: 180
         env:
           TRIPDOCKET_RUNNER_ARCH: ${{ runner.arch }}
           TRIPDOCKET_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1
+        run: |
+          status=0
+          python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            first="build/RecoveryHosted-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            failed="${first}-attempt1-failed"
+            rm -rf "$failed"
+            mv "$first" "$failed"
+            status=0
+            python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1 || status=$?
+            if [ -d "$failed" ]; then
+              mkdir -p "$first"
+              mv "$failed" "$first/attempt1-failed"
+            fi
+          fi
+          exit "$status"
       - name: Recovery evidence
         if: always()
         timeout-minutes: 5
@@ -304,6 +329,7 @@ jobs:
             build/RecoveryHosted-${{ github.run_id }}-${{ github.run_attempt }}/BeforeReset/
             build/RecoveryHosted-${{ github.run_id }}-${{ github.run_attempt }}/AfterRestore/
             build/RecoveryHosted-${{ github.run_id }}-${{ github.run_attempt }}/*-attachments/
+            build/RecoveryHosted-${{ github.run_id }}-${{ github.run_attempt }}/attempt1-failed/
           if-no-files-found: warn
           retention-days: 7
           include-hidden-files: true

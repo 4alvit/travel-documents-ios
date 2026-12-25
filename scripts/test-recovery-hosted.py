@@ -403,10 +403,10 @@ class BoundaryTests(unittest.TestCase):
                           'name: TripDocket-files-picker-failure-ui-guidance-'})
         self.assertTrue(all('${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}' in name for name in names))
         prefix='build/RecoveryHosted-${{ github.run_id }}-${{ github.run_attempt }}/'
-        paths=[line.strip() for line in workflow.splitlines() if 'build/RecoveryHosted' in line]
+        paths=[line.strip() for line in workflow.splitlines() if line.strip().startswith('build/RecoveryHosted')]
         self.assertTrue(all(path.startswith(prefix) for path in paths))
         self.assertEqual({path[len(prefix):] for path in paths},
-                         {'*.json','PhaseLogs/','Capability/','*.xcresult/','BeforeReset/','AfterRestore/','*-attachments/'})
+                         {'*.json','PhaseLogs/','Capability/','*.xcresult/','BeforeReset/','AfterRestore/','*-attachments/','attempt1-failed/'})
         self.assertNotIn('/*.log',workflow)
 
     def test_recovery_workflow_bounds_hosted_profile_and_evidence(self):
@@ -416,7 +416,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(environment.splitlines(),[
             '      TRIPDOCKET_RUNNER_LABEL: macos-15-intel',
             '      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer'])
-        self.assertIn('    runs-on: macos-15-intel\n    timeout-minutes: 121\n',recovery)
+        self.assertIn('    runs-on: macos-15-intel\n    timeout-minutes: 210\n',recovery)
         checkout=recovery.split('    steps:\n',1)[1].split('      - name:',1)[0]
         self.assertIn('        timeout-minutes: 2\n',checkout)
         generator=recovery.split('      - name: Generate the pinned Xcode project\n',1)[1].split('      - name:',1)[0]
@@ -426,17 +426,19 @@ class BoundaryTests(unittest.TestCase):
         regressions=recovery.split('      - name: Hosted adapter regression checks\n',1)[1].split('      - name:',1)[0]
         self.assertIn('        timeout-minutes: 15\n',regressions)
         attempt=recovery.split('      - name: One bounded recovery attempt\n',1)[1].split('      - name:',1)[0]
-        self.assertIn('        timeout-minutes: 91\n',attempt)
-        self.assertIn('        run: python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1\n',attempt)
+        self.assertIn('        timeout-minutes: 180\n',attempt)
+        self.assertIn('python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1',attempt)
+        self.assertIn('attempt1-failed',attempt)
+        self.assertEqual(attempt.count('python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1'),2)
         evidence=recovery.split('      - name: Recovery evidence\n',1)[1]
         self.assertIn('        if: always()\n        timeout-minutes: 5\n',evidence)
         step_minutes=[int(re.search(r'timeout-minutes: (\d+)',step).group(1))
                       for step in (checkout,generator,regressions,attempt,evidence)]
         job_minutes=int(re.search(r'^    timeout-minutes: (\d+)$',recovery,re.M).group(1))
-        self.assertEqual(step_minutes,[2,3,15,91,5])
+        self.assertEqual(step_minutes,[2,3,15,180,5])
         self.assertEqual(sum(step_minutes)+5,job_minutes)
         self.assertEqual(PROFILE['total_seconds'],5340)
-        self.assertEqual(step_minutes[3]*60-PROFILE['total_seconds'],120)
+        self.assertEqual(step_minutes[3]*60-PROFILE['total_seconds'],5460)
 
     def test_main_cohorts_partition_test_targets_without_changing_local_default_or_case_limits(self):
         driver=(HERE/'test-simulator.sh').read_text()
