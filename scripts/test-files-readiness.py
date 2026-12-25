@@ -741,7 +741,7 @@ class DirectRecoveryPreparationTests(unittest.TestCase):
         branch = prepare.split('        if createFolder {', 1)[1].split('        } else {', 1)[0]
         start = source.index('    private static func recoveryNativeSourceArguments(')
         helper = source[start:source.index('    // Opt-in prepare/export/restore phases.', start)]
-        selector_start = source.index('    private static func recoveryFolderTextObservationTimeout(')
+        selector_start = source.index('    private static func recoveryInitialFolderObservationTimeout(')
         helper += source[selector_start:source.index('    private static func observeNativeFolderTextCompletion(', selector_start)]
         hosted_start = source.index('    private static func isHostedRecoveryProfile(')
         helper += source[hosted_start:source.index('    private func recoveryTab(', hosted_start)]
@@ -780,7 +780,7 @@ class DirectRecoveryPreparationTests(unittest.TestCase):
     def test_validated_hosted_profile_selects_bounded_root_and_folder_observation_windows(self):
         value = self.probe('ready', 'hosted-intel-v1')
         self.assertEqual(value['status'], ['passed'])
-        self.assertEqual(value['folderObservationSeconds'], ['60'])
+        self.assertEqual(value['folderObservationSeconds'], ['180'])
         self.assertEqual(value['textObservationSeconds'], ['240'])
         self.assertEqual(value['events'], ['launch', 'capture', 'source-tap', 'root', 'create', 'capture'])
         self.assertEqual(value['waitSeconds'], ['15'])
