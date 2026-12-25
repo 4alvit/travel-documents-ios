@@ -472,12 +472,12 @@ final class AccessibilityUITests: XCTestCase {
         // action can still report hittable while Files is on top of it.
         let filesNavigation = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].firstMatch
         let sidebarNavigation = app.navigationBars["DOCSidebarView"].firstMatch
-        // A cold Files provider can still be rendering a blank sheet after
-        // 30 seconds. Observe navigation and Cancel within the same existing
-        // 40-second budget. An Other labelled Cancel is not an actionable button.
+        // A cold Intel Files provider can still be rendering a blank sheet after
+        // 40 seconds. Observe navigation and Cancel within the same bounded
+        // 90-second budget. An Other labelled Cancel is not an actionable button.
         // Native AX queries can block; reject readiness returned after the deadline.
         let started = ProcessInfo.processInfo.systemUptime
-        let deadline = started + 40
+        let deadline = started + 90
         var observedNavigation = false
         var cancel: XCUIElement?
         while ProcessInfo.processInfo.systemUptime < deadline {
