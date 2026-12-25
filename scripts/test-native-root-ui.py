@@ -237,7 +237,8 @@ typealias XCUIApplication = Node
     }
     // ACTUAL_RECOVERY_POLICY
     static func recoveryTimeout(_ profile: String?) -> Duration {
-        recoveryInitialRootObservationTimeout(hosted: isHostedRecoveryProfile(profile))
+        recoveryInitialRootObservationTimeout(hosted: isHostedRecoveryProfile(profile),
+                                             intel: profile == "hosted-intel-v1")
     }
     // ACTUAL_WAIT
     func run(oldBranching: Bool, initialTimeout: Duration) async throws {
@@ -315,20 +316,20 @@ class InitialNativeRootReadiness(unittest.TestCase):
                    "picker.count": [(1, 7030)], "picker.exists": [(1, 14950)]}
         manual = self.run_predicate(samples, timeout=30)
         self.assertFalse(manual["accepted"])
-        for profile in ("hosted-intel-v1", "hosted-arm-v1"):
+        for profile, seconds in (("hosted-intel-v1", 90), ("hosted-arm-v1", 45)):
             with self.subTest(profile=profile):
                 value = self.run_predicate(samples, profile=profile)
-                self.assertEqual(value["selectedSeconds"], 45)
+                self.assertEqual(value["selectedSeconds"], seconds)
                 self.assertTrue(value["accepted"])
                 self.assertGreater(value["milliseconds"], 33000)
-                self.assertLess(value["milliseconds"], 45000)
-                for late in (45000, 45001):
+                self.assertLess(value["milliseconds"], seconds * 1000)
+                for late in (seconds * 1000, seconds * 1000 + 1):
                     boundary = {"navigation.count": [(1, 0)], "picker.count": [(1, 0)],
                                 "picker.exists": [(1, late)]}
                     refused = self.run_predicate(boundary, profile=profile)
                     self.assertFalse(refused["accepted"])
                     self.assertEqual(refused["captures"], 1)
-                ambiguous = {"navigation.count": [(1, 0)], "picker.count": [(2, 45000)]}
+                ambiguous = {"navigation.count": [(1, 0)], "picker.count": [(2, seconds * 1000)]}
                 self.assertFalse(self.run_predicate(ambiguous, profile=profile)["accepted"])
         for profile in ("", "manual-intel-v1", "hosted", "unknown"):
             value = self.run_predicate(samples, profile=profile)

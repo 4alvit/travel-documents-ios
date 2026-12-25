@@ -581,8 +581,10 @@ final class BatchImportUITests: XCTestCase {
             // recoveryConfiguration already validated the matching hosted opt-in.
             let initialObservationTimeout: Duration = Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])
                 ? .seconds(60) : .seconds(30)
+            let recoveryProfile = ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]
             let rootObservationTimeout = Self.recoveryInitialRootObservationTimeout(
-                hosted: Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])
+                hosted: Self.isHostedRecoveryProfile(recoveryProfile),
+                intel: recoveryProfile == "hosted-intel-v1"
             )
             let textCompletionTimeout = Self.recoveryFolderTextObservationTimeout(
                 hosted: Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])
@@ -2041,9 +2043,10 @@ final class BatchImportUITests: XCTestCase {
         hosted ? .seconds(60) : .seconds(15)
     }
 
-    private static func recoveryInitialRootObservationTimeout(hosted: Bool) -> Duration {
-        // A hosted AX observation took about 33.5s; retain the strict post-read deadline guard.
-        hosted ? .seconds(45) : .seconds(30)
+    private static func recoveryInitialRootObservationTimeout(hosted: Bool, intel: Bool = false) -> Duration {
+        // Hosted AX observations took about 33.5s on ARM and 53s on Intel; retain the strict post-read deadline guard.
+        if intel { return .seconds(90) }
+        return hosted ? .seconds(45) : .seconds(30)
     }
 
     private static func observeNativeFolderTextCompletion(

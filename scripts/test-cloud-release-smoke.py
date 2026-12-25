@@ -417,8 +417,8 @@ else:
         started = time.monotonic()
         with patch.object(commands, 'absent', side_effect=self.child_absent), \
                 self.assertRaisesRegex(ValueError, 'timed out'):
-            commands.command([sys.executable, '-c',
-                              'import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)'], timeout=.15)
+            commands.command(['/bin/sh', '-c',
+                              'trap "" TERM; while :; do sleep 1; done'], timeout=.15)
         self.assertLess(time.monotonic() - started, 4.5)
         self.assertTrue(report['commands'][0]['closed'])
         self.assertEqual(report['commands'][0]['exit_code'], -signal.SIGKILL)
@@ -475,8 +475,8 @@ else:
                 signals = patch.object(c.os, 'killpg', side_effect=PermissionError('group signal denied')) if signal_denied else nullcontext()
                 with patch.object(commands, 'absent', side_effect=PermissionError('negative probe denied')), \
                         signals, self.assertRaises(PermissionError):
-                    commands.command([sys.executable, '-c',
-                                      'import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)'], timeout=.15)
+                    commands.command(['/bin/sh', '-c',
+                                      'trap "" TERM; while :; do sleep 1; done'], timeout=.15)
                 row = report['commands'][0]
                 self.assertEqual(row['exit_code'], -signal.SIGKILL)
                 self.assertEqual(row['failure_type'], 'ValueError')
