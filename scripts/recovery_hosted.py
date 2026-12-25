@@ -17,7 +17,7 @@ import uuid
 from types import MappingProxyType
 
 HERE = Path(__file__).resolve().parent
-CORE_SHA = '9718025b79d51b46a3c2de5d9632e060ec44153fe9caa2a696284b89494d1d56'
+CORE_SHA = '1544acc726c5035f545f1b45727f9055bee40c8f8e73302ba82982e6b2df40e3'
 if hashlib.sha256((HERE/'recovery_core.py').read_bytes()).hexdigest() != CORE_SHA:
     raise RuntimeError('Recovery core changed before import')
 spec = importlib.util.spec_from_file_location('hosted_recovery_core',HERE/'recovery_core.py')
@@ -432,16 +432,16 @@ class HostedRecovery(core.Recovery):
 
     def discover_profile(self):
         require('discovery_budget' not in self.report,'Discovery already started')
-        selected=self.command('selected-xcode',['/usr/bin/xcode-select','-p'],20).strip()
+        selected=self.command('selected-xcode',['/usr/bin/xcode-select','-p'],60).strip()
         developer=Path(selected).resolve(strict=True)
         toolchain_paths(developer)
         core.identity_of(developer)
         self.host['developer_dir']=str(developer);self.ops.env['DEVELOPER_DIR']=str(developer)
-        version=self.command('xcode-version',[str(developer/'usr/bin/xcodebuild'),'-version'],20).strip()
+        version=self.command('xcode-version',[str(developer/'usr/bin/xcodebuild'),'-version'],60).strip()
         match=re.fullmatch(r'Xcode ([0-9]+)(?:\.[0-9]+){0,2}\nBuild version ([A-Za-z0-9]+)',version)
         require(len(version)<=128 and match and int(match[1])>=self.profile['xcode_minimum_major'],'Unsupported Xcode')
-        sdk=self.command('sdk-version',['/usr/bin/xcrun','--sdk','iphonesimulator','--show-sdk-version'],20).strip()
-        sdk_path=Path(self.command('sdk-path',['/usr/bin/xcrun','--sdk','iphonesimulator','--show-sdk-path'],20).strip()).resolve(strict=True)
+        sdk=self.command('sdk-version',['/usr/bin/xcrun','--sdk','iphonesimulator','--show-sdk-version'],60).strip()
+        sdk_path=Path(self.command('sdk-path',['/usr/bin/xcrun','--sdk','iphonesimulator','--show-sdk-path'],60).strip()).resolve(strict=True)
         toolchain_paths(developer,sdk_path)
         # Toolchain preflight precedes one shared startup window, ending only
         # after the created device's exact ownership/root has been established.

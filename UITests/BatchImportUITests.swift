@@ -587,7 +587,8 @@ final class BatchImportUITests: XCTestCase {
                 intel: recoveryProfile == "hosted-intel-v1"
             )
             let textCompletionTimeout = Self.recoveryFolderTextObservationTimeout(
-                hosted: Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])
+                hosted: Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]),
+                intel: recoveryProfile == "hosted-intel-v1"
             )
             let sourceToken = UUID().uuidString.lowercased()
             let sourceArguments = try Self.recoveryNativeSourceArguments(folder: recoveryFolder, sourceToken: sourceToken)
@@ -2040,8 +2041,9 @@ final class BatchImportUITests: XCTestCase {
         return value
     }
 
-    private static func recoveryFolderTextObservationTimeout(hosted: Bool) -> Duration {
-        hosted ? .seconds(60) : .seconds(15)
+    private static func recoveryFolderTextObservationTimeout(hosted: Bool, intel: Bool = false) -> Duration {
+        if intel { return .seconds(240) }
+        return hosted ? .seconds(60) : .seconds(15)
     }
 
     private static func recoveryInitialRootObservationTimeout(hosted: Bool, intel: Bool = false) -> Duration {

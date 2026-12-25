@@ -781,7 +781,7 @@ class DirectRecoveryPreparationTests(unittest.TestCase):
         value = self.probe('ready', 'hosted-intel-v1')
         self.assertEqual(value['status'], ['passed'])
         self.assertEqual(value['folderObservationSeconds'], ['60'])
-        self.assertEqual(value['textObservationSeconds'], ['60'])
+        self.assertEqual(value['textObservationSeconds'], ['240'])
         self.assertEqual(value['events'], ['launch', 'capture', 'source-tap', 'root', 'create', 'capture'])
         self.assertEqual(value['waitSeconds'], ['15'])
 

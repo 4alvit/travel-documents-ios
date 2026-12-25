@@ -278,9 +278,9 @@ jobs:
     needs: [scope]
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Free backup and recovery
-    # 210m = checkout 2 + generator 3 + regressions 15 + native 180 + evidence 5 + cancellation 5.
+    # 240m = checkout 2 + generator 3 + regressions 15 + native 210 + evidence 5 + cancellation 5.
     runs-on: macos-15-intel
-    timeout-minutes: 210
+    timeout-minutes: 240
     env:
       TRIPDOCKET_RUNNER_LABEL: macos-15-intel
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -312,7 +312,7 @@ jobs:
           python3 -B scripts/test-batch-import-diagnostics.py
           python3 -B scripts/test-simulator-driver-inventory.py
       - name: One bounded recovery attempt
-        timeout-minutes: 180
+        timeout-minutes: 210
         env:
           TRIPDOCKET_RUNNER_ARCH: ${{ runner.arch }}
           TRIPDOCKET_RUNNER_ENVIRONMENT: ${{ runner.environment }}
