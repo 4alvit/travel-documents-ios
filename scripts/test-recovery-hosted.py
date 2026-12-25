@@ -251,10 +251,10 @@ class BoundaryTests(unittest.TestCase):
                          {k:v for k,v in PROFILE.items() if k not in changed})
         intel = hosted.core.execution_profile('hosted-intel-v1')
         arm = hosted.core.execution_profile('hosted-arm-v1')
-        self.assertEqual({k:v for k,v in arm.items() if k not in ('name', 'ui_profile', 'phase_case_seconds', 'phase_command_seconds')},
-                         {k:v for k,v in intel.items() if k not in ('name', 'ui_profile', 'phase_case_seconds', 'phase_command_seconds')})
-        self.assertEqual((arm['phase_case_seconds'], arm['phase_command_seconds']), (600, 900))
-        self.assertEqual((intel['phase_case_seconds'], intel['phase_command_seconds']), (900, 1200))
+        self.assertEqual({k:v for k,v in arm.items() if k not in ('name', 'ui_profile', 'phase_case_seconds', 'phase_command_seconds', 'boot_scan_seconds')},
+                         {k:v for k,v in intel.items() if k not in ('name', 'ui_profile', 'phase_case_seconds', 'phase_command_seconds', 'boot_scan_seconds')})
+        self.assertEqual((arm['phase_case_seconds'], arm['phase_command_seconds'], arm['boot_scan_seconds']), (600, 900, 60))
+        self.assertEqual((intel['phase_case_seconds'], intel['phase_command_seconds'], intel['boot_scan_seconds']), (900, 1200, 300))
         for label in ('macos-15', 'macos-15-intel'):
             for arch in ('ARM64', 'X64'):
                 for machine in ('arm64', 'x86_64'):
@@ -619,7 +619,7 @@ class BoundaryTests(unittest.TestCase):
     def test_execution_profile_is_known_immutable_and_selected_before_output(self):
         r=self.runner(execution_profile='hosted-intel-v1')
         self.assertEqual((r.t0,r.limit,r.final),(0,4980,5340))
-        self.assertEqual(r.execution_profile['boot_scan_seconds'],60)
+        self.assertEqual(r.execution_profile['boot_scan_seconds'],300)
         self.assertEqual(hosted.core.execution_profile()['boot_scan_seconds'],15)
         self.assertEqual((r.execution_profile['cleanup_seconds'],r.execution_profile['cleanup_action_seconds'],
                           r.execution_profile['cleanup_inventory_seconds']),(360,90,60))
@@ -1502,7 +1502,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(r.ops.signals,[]);self.assertEqual(len(r.ops.processes),1)
         self.assertFalse(r.active);self.assertFalse(r.unknown_spawn)
         self.assertEqual((r.limit,r.final),(4980.,5340.))
-        self.assertTrue(all(sample['scan']['requested_scan_seconds'] in (5,60)
+        self.assertTrue(all(sample['scan']['requested_scan_seconds'] in (5,300)
                             for sample in r.report['resources']))
 
     def test_prior_hosted_boot_cap_rejects_same_delayed_success(self):
@@ -3754,7 +3754,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(calls,[(500.,False)]);self.assertEqual(len(contexts),1)
         self.assertFalse(r.active);self.assertTrue(row['stop']['group_absent'])
         sample=r.report['resources'][-1]
-        self.assertEqual(sample['scan']['requested_scan_seconds'],60)
+        self.assertEqual(sample['scan']['requested_scan_seconds'],300)
         self.assertAlmostEqual(sample['scan']['duration_seconds'],6.9002)
         self.assertGreaterEqual(sample['logical'],payload.stat().st_size)
         self.assertGreaterEqual(sample['allocated'],payload.stat().st_blocks*512)
@@ -3780,7 +3780,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(row['outcome'],'failed')
 
     def test_hosted_boot_finalization_keeps_scan_total_and_global_boundaries(self):
-        cases=[('scan',dict(delay=60.),560.),
+        cases=[('scan',dict(closed_at=200.,delay=300.25),500.),
                ('total',dict(closed_at=599.,delay=1.),600.),
                ('global',dict(limit=505.),505.)]
         for label,options,deadline in cases:
@@ -4054,7 +4054,7 @@ class BoundaryTests(unittest.TestCase):
         with patch.object(hosted.core.os,'scandir',side_effect=scan):
             yield calls,payload
 
-    def test_hosted_boot_scan_60_requires_exact_owned_context(self):
+    def test_hosted_boot_scan_300_requires_exact_owned_context(self):
         r=self.runner(execution_profile='hosted-intel-v1')
         r.owned='10000000-0000-0000-0000-000000000001'
         argv=['/usr/bin/xcrun','simctl','bootstatus',r.owned,'-b']
@@ -4077,7 +4077,7 @@ class BoundaryTests(unittest.TestCase):
                                   active={123:SimpleNamespace(pid=123)},owned=r.owned)
             r.monitor(command_owner=probe)
             row['id']='phase-prepare';r.monitor()
-        self.assertEqual(observed,[(end,False,False) for end in [5.,60.,5.,5.,5.,5.,5.,7.,4.,5.]]
+        self.assertEqual(observed,[(end,False,False) for end in [5.,300.,5.,5.,5.,5.,5.,7.,4.,5.]]
                          +[(30.,True,True)])
         self.assertEqual((r.limit,r.final),(4980.,5340.))
         self.assertEqual((hosted.core.CAPS['scan_seconds'],hosted.core.CAPS['phase_scan_seconds'],
@@ -4090,7 +4090,7 @@ class BoundaryTests(unittest.TestCase):
         with self.delayed_boot_stat(r,26.) as (calls,payload):
             r.sim('boot-ready','bootstatus',r.owned,'-b',cap=120)
         self.assertEqual(len(calls),1);self.assertFalse(calls[0][1])
-        scans=[x for x in r.report['resources'] if x['scan']['requested_scan_seconds']==60]
+        scans=[x for x in r.report['resources'] if x['scan']['requested_scan_seconds']==300]
         self.assertEqual(len(scans),1)
         self.assertEqual(scans[0]['scan']['traversal_duration_seconds'],26.)
         self.assertEqual(scans[0]['entries'],4)
@@ -4122,17 +4122,17 @@ class BoundaryTests(unittest.TestCase):
         self.assertTrue(row['stop']['leader_reaped'] and row['stop']['group_absent'])
         self.assertFalse(r.active);self.assertEqual((r.t0,r.limit,r.final),(0,1380,1500))
 
-    def test_hosted_boot_scan_over_60_fails_once_and_stops_owned_process(self):
+    def test_hosted_boot_scan_over_300_fails_once_and_stops_owned_process(self):
         r=self.runner(Ops({'delay':float('inf'),'exit':-15}),execution_profile='hosted-intel-v1')
         r.owned='10000000-0000-0000-0000-000000000001'
-        with self.delayed_boot_stat(r,60.25) as (calls,_):
+        with self.delayed_boot_stat(r,300.25) as (calls,_):
             with self.assertRaisesRegex(RuntimeError,'boot-ready failed'):
                 r.sim('boot-ready','bootstatus',r.owned,'-b',cap=120)
         failure=r.report['resource_scan_failure'];row=r.report['commands'][0]
-        self.assertEqual(len(calls),1);self.assertEqual(failure['requested_scan_seconds'],60)
-        self.assertEqual(failure['deadline_elapsed']-failure['started_elapsed'],60)
+        self.assertEqual(len(calls),1);self.assertEqual(failure['requested_scan_seconds'],300)
+        self.assertEqual(failure['deadline_elapsed']-failure['started_elapsed'],300)
         self.assertEqual(failure['traversal']['last_operation']['operation'],'entry_stat')
-        self.assertEqual(failure['traversal']['last_operation']['duration_seconds'],60.25)
+        self.assertEqual(failure['traversal']['last_operation']['duration_seconds'],300.25)
         self.assertTrue(failure['partial_counts_are_not_valid_accounting'])
         self.assertTrue(row['stop']['leader_reaped'] and row['stop']['group_absent'])
         self.assertEqual(row['stop']['signals'],[15]);self.assertLess(row['finish'],600.)
@@ -4152,7 +4152,7 @@ class BoundaryTests(unittest.TestCase):
                 failure=r.report['resource_scan_failure'];row=r.report['commands'][0]
                 self.assertEqual((failure['requested_scan_seconds'],failure['started_elapsed'],
                                   failure['deadline_elapsed'],failure['finished_elapsed']),
-                                 (60,wakeup,work,wakeup+2.25))
+                                 (300,wakeup,work,wakeup+2.25))
                 self.assertEqual((row['work_deadline'],row['command_deadline'],row['stop_reserve_seconds']),
                                  (work,deadline,8))
                 self.assertTrue(row['stop']['leader_reaped'] and row['stop']['group_absent'])
@@ -4166,11 +4166,11 @@ class BoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'boot-ready failed'):
                 r.sim('boot-ready','bootstatus',r.owned,'-b',cap=120)
         self.assertGreaterEqual(len(calls),20)
-        scans=[x for x in r.report['resources'] if x['scan']['requested_scan_seconds']==60]
+        scans=[x for x in r.report['resources'] if x['scan']['requested_scan_seconds']==300]
         self.assertGreaterEqual(len(scans),19)
         self.assertTrue(all(x['scan']['deadline_elapsed']<=592 for x in scans))
         failure=r.report['resource_scan_failure'];row=r.report['commands'][0]
-        self.assertEqual((failure['requested_scan_seconds'],failure['deadline_elapsed']),(60,592.))
+        self.assertEqual((failure['requested_scan_seconds'],failure['deadline_elapsed']),(300,592.))
         self.assertEqual((row['work_deadline'],row['command_deadline'],row['stop_reserve_seconds']),
                          (592.,600.,8))
         self.assertTrue(row['stop']['leader_reaped'] and row['stop']['group_absent'])

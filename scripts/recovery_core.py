@@ -42,7 +42,7 @@ EXECUTION_PROFILES = MappingProxyType({
         cleanup_action_seconds=30, cleanup_inventory_seconds=20)),
     'hosted-intel-v1': MappingProxyType(dict(name='hosted-intel-v1', total_seconds=5340,
         cleanup_seconds=360, prepare_command_seconds=1200, phase_command_seconds=1200,
-        prepare_case_seconds=300, phase_case_seconds=900, ui_profile='hosted-intel-v1', boot_scan_seconds=60,
+        prepare_case_seconds=300, phase_case_seconds=900, ui_profile='hosted-intel-v1', boot_scan_seconds=300,
         cleanup_action_seconds=90, cleanup_inventory_seconds=60)),
     'hosted-arm-v1': MappingProxyType(dict(name='hosted-arm-v1', total_seconds=5340,
         cleanup_seconds=360, prepare_command_seconds=1200, phase_command_seconds=900,
@@ -529,7 +529,8 @@ class Recovery:
                      and context[1].pid in owner.absent_groups)
         # Native phase scans allow30s after a retained export scan exceeded15s.
         # Exact active owned boot waits use the immutable profile's scan allowance:
-        # default15s, explicit hosted policies60s. Only those policies keep60s for the same
+        # default15s, hosted ARM60s, hosted Intel300s after a 61s traversal during
+        # simulator migration. Only those policies keep their allowance for the same
         # verified successful boot's final accounting; ordinary finalization,
         # other discovery, capability and evidence retain5s. The separately scoped
         # final checkout checks below include admission in their fixed20s cap.
