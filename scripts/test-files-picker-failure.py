@@ -513,7 +513,7 @@ class Controls(unittest.TestCase):
             version, build = '26.2', '17C52'
             self.assertIn('DEVELOPER_DIR: /Applications/Xcode_'+version+'.app/Contents/Developer',body)
             self.assertIn("$'Xcode "+version+"\\nBuild version "+build+"'",body)
-            job_minutes = 128 if prepare_files else 120
+            job_minutes = 236 if prepare_files else 120
             self.assertEqual([line for line in body.splitlines()
                               if line.startswith('    timeout-minutes:')],
                              [f'    timeout-minutes: {job_minutes}'])
@@ -521,18 +521,14 @@ class Controls(unittest.TestCase):
             self.assertIn('id: integration',original)
             match_option = ' --require-sdk-match' + (' --prepare-files' if prepare_files else '')
             command = 'bash scripts/test-simulator.sh'+match_option+' --cohort '+cohort
-            if prepare_files:
-                self.assertIn('run: '+command+'\n',original)
-            else:
-                self.assertEqual(original.count(command), 2)
-                self.assertIn('attempt1-failed',original)
+            self.assertEqual(original.count(command), 2)
+            self.assertIn('attempt1-failed',original)
             self.assertNotIn('continue-on-error',original)
             self.assertIn("if: ${{ failure() && steps.integration.outcome == 'failure' }}",body)
             evidence=body.split('      - name: Test evidence\n')[1].split('      - name:')[0]
             paths=[line.strip() for line in evidence.split('          path: |\n',1)[1].split('          if-no-files-found:',1)[0].splitlines()]
-            expected_paths = ['build/*.xcresult','build/ci-toolchain/simulator-selection.*/']
-            if not prepare_files:
-                expected_paths.append('build/attempt1-failed/')
+            expected_paths = ['build/*.xcresult','build/ci-toolchain/simulator-selection.*/',
+                              'build/attempt1-failed/']
             self.assertEqual(paths,expected_paths)
             steps = body.split('      - ')[1:]
             if prepare_files:
@@ -541,7 +537,7 @@ class Controls(unittest.TestCase):
                     'name: Toolchain', 'name: Simulator integration and StoreKit tests',
                     'name: Test evidence', 'name: Extract existing Files/payment failure pairs',
                     'name: Files/payment failure evidence']
-                step_minutes = [2, 3, 108, 3, 3, 2]
+                step_minutes = [2, 3, 216, 3, 3, 2]
             else:
                 expected_steps = [
                     'uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
