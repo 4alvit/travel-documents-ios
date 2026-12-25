@@ -14,7 +14,7 @@ import sys
 import uuid
 
 HERE = Path(__file__).resolve().parent
-CORE_SHA = '535581b380f32cfe6a8c6e2066f9255e3b40942ae4e90a93a3d5b23da44d1e87'
+CORE_SHA = '9718025b79d51b46a3c2de5d9632e060ec44153fe9caa2a696284b89494d1d56'
 if hashlib.sha256((HERE/'recovery_core.py').read_bytes()).hexdigest() != CORE_SHA:
     raise RuntimeError('Evidence helper changed before import')
 spec = importlib.util.spec_from_file_location('files_failure_core', HERE/'recovery_core.py')
