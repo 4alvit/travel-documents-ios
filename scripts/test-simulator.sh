@@ -41,6 +41,7 @@ if [[ "$TRIPFOLIO_PREPARE_FILES" == 1 && "${RUNNER_ARCH:-}" == X64 ]]; then
   TRIPFOLIO_HOSTED_PHONE_TIMING=1
 fi
 TEST_ARGUMENTS=(test)
+DEFAULT_TEST_SECONDS=180
 MAXIMUM_TEST_SECONDS=480
 if [[ $# -ne 0 ]]; then
   if [[ $# -ne 2 || "$1" != "--cohort" ]]; then
@@ -127,6 +128,7 @@ mkdir -p build
 if [[ "$TRIPFOLIO_HOSTED_PHONE_TIMING" == 1 ]]; then
   test "$(cat "$TRIPFOLIO_SELECTION_DIR/architecture.txt")" = x86_64
   export TEST_RUNNER_TRIPDOCKET_PHONE_TIMING=hosted-intel-phone-v1
+  DEFAULT_TEST_SECONDS=420
   MAXIMUM_TEST_SECONDS=1500
 fi
 if [[ "$TRIPFOLIO_HOSTED_CORE_TIMING" == 1 ]]; then
@@ -137,7 +139,7 @@ xcodebuild -project Tripfolio.xcodeproj -scheme Tripfolio \
   -configuration Debug -destination "platform=iOS Simulator,id=$TRIPFOLIO_SIMULATOR_ID" \
   -destination-timeout 300 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
   -collect-test-diagnostics never \
-  -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance "$MAXIMUM_TEST_SECONDS" \
+  -default-test-execution-time-allowance "$DEFAULT_TEST_SECONDS" -maximum-test-execution-time-allowance "$MAXIMUM_TEST_SECONDS" \
   -derivedDataPath build/DerivedData \
   -resultBundlePath "build/Tests-$(date -u +%Y%m%dT%H%M%SZ).xcresult" \
   CODE_SIGNING_ALLOWED=NO "${TEST_ARGUMENTS[@]}"

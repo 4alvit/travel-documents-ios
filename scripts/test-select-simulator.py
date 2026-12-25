@@ -224,7 +224,7 @@ else: raise RuntimeError('Unexpected native command: ' + repr(args))""",
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = json.loads(self.output.read_text())
         self.assertEqual(argv[argv.index("-maximum-test-execution-time-allowance") + 1], "1500")
-        self.assertEqual(argv[argv.index("-default-test-execution-time-allowance") + 1], "180")
+        self.assertEqual(argv[argv.index("-default-test-execution-time-allowance") + 1], "420")
         exported = json.loads(Path(str(self.output) + ".env").read_text())
         self.assertEqual(exported, {"TEST_RUNNER_TRIPDOCKET_PHONE_TIMING": "hosted-intel-phone-v1"})
         for args in [(), ("--cohort", "core-purchase"), ("--cohort", "ui-guidance")]:

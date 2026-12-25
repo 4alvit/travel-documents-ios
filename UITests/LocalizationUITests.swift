@@ -47,9 +47,9 @@ final class LocalizationUITests: XCTestCase {
     }
 
     func testRussianDemoReadinessImportCancellationAndProDismissal() async throws {
-        executionTimeAllowance = 120
+        executionTimeAllowance = try useHostedPhoneTiming() ? 240 : 120
         let app = try launchFixture()
-        defer { app.terminate() }
+        defer { terminateFixture(app) }
 
         for title in ["Поездки", "Люди", "Настройки"] {
             try require(app.buttons[title].firstMatch.exists, app: app,
@@ -121,7 +121,7 @@ final class LocalizationUITests: XCTestCase {
     func testRussianMaximumTypeCompleteBackupWarningAndCancellation() async throws {
         executionTimeAllowance = try useHostedPhoneTiming() ? 240 : 120
         let app = try launchFixture(maximumType: true)
-        defer { app.terminate() }
+        defer { terminateFixture(app) }
         try selectTab("Настройки", in: app)
         let backup = app.buttons["Экспортировать полную резервную копию"]
         try await scrollTo(backup, in: app, navigationTitle: "Настройки",
@@ -144,13 +144,13 @@ final class LocalizationUITests: XCTestCase {
 
     private func verifyOrdinaryLockedLaunch(languages: String, russian: Bool) async throws {
         let app = XCUIApplication()
-        app.terminate()
+        terminateFixture(app)
         // Replace, rather than append to, test-plan launch arguments so that
         // its default --ui-testing-unlocked cannot enter these launches.
         app.launchArguments = ["-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment = [:]
         app.launch()
-        defer { app.terminate() }
+        defer { terminateFixture(app) }
         let expectedTitle = russian ? "TripDocket закрыт" : "TripDocket is locked"
         let otherTitle = russian ? "TripDocket is locked" : "TripDocket закрыт"
         let explanation = russian ? "Ваши документы для поездок скрыты, пока вы не откроете к ним доступ." : "Your travel documents stay private until you unlock."
@@ -201,10 +201,16 @@ final class LocalizationUITests: XCTestCase {
                     "Underlying navigation or tabs remain while locked: \(checkpoint)")
     }
 
+    private func terminateFixture(_ app: XCUIApplication) {
+        guard app.state == .runningForeground || app.state == .runningBackground
+            || app.state == .runningBackgroundSuspended else { return }
+        app.terminate()
+    }
+
     private func launchFixture(maximumType: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.terminate()
+        terminateFixture(app)
         app.launchArguments = [
             "--ui-testing-unlocked", "--ui-testing-reset", "--demo",
             "-AppleLanguages", "(ru-RU,en-US)", "-AppleLocale", "en_US"
