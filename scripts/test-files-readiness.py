@@ -1430,7 +1430,7 @@ class RecoverySaveCompletionTests(unittest.TestCase):
             ('arm-hosted', ['-D', 'ARM_HOSTED_FIXTURE'], fixture),
             ('unsupported', [], fixture),
             ('old-cap', ['-D', 'HOSTED_FIXTURE'], fixture.replace(
-                '? .seconds(60) : .seconds(15)', '? .seconds(15) : .seconds(15)')),
+                '? .seconds(180)', '? .seconds(15)')),
         ):
             path = Path(cls.directory.name) / (name + '.swift')
             path.write_text(text)
@@ -1467,10 +1467,10 @@ class RecoverySaveCompletionTests(unittest.TestCase):
                 self.assertEqual(self.probe(binary=binary, profile=None), 'rejected 1 1 1 15')
 
     def test_pending_picker_with_settings_behind_never_completes(self):
-        self.assertEqual(self.probe(scenario='pending'), 'rejected 1 1 1 60')
+        self.assertEqual(self.probe(scenario='pending'), 'rejected 1 1 1 180')
 
     def test_absent_picker_without_settings_never_completes(self):
-        self.assertEqual(self.probe(scenario='no-settings'), 'rejected 1 1 1 60')
+        self.assertEqual(self.probe(scenario='no-settings'), 'rejected 1 1 1 180')
 
     def test_invalid_opt_in_rejects_before_save_or_deadline(self):
         for arguments in (

@@ -238,6 +238,20 @@ class Bootstrap(process.Smoke):
             require(self.result_manifest(original) == manifest, "Original preparation result mutated during reading")
             self.report["original_result"]["unchanged_after_reader"] = True
 
+    def runner_crash_before_connection(self):
+        rows = self.report.get("commands", [])
+        if not rows:
+            return False
+        logs = rows[-1].get("logs", {})
+        for key in ("stderr", "stdout"):
+            path = logs.get(key)
+            if path and Path(path).is_file():
+                text = Path(path).read_text(errors="replace")
+                if ("Test crashed with signal kill before establishing connection" in text
+                        or "Early unexpected exit, operation never finished bootstrapping" in text):
+                    return True
+        return False
+
     def prepare_ui(self):
         require(self.preparation_calls == 0, "Preparation may run only once")
         self.preparation_calls += 1
@@ -246,7 +260,7 @@ class Bootstrap(process.Smoke):
         folder = "TripDocket-Recovery-" + str(uuid.uuid4())
         self.report["absent_folder_probe"] = folder
         argv = ["xcodebuild", "-project", "Tripfolio.xcodeproj", "-scheme", "Tripfolio", "-configuration", "Debug",
-            "-destination", "platform=iOS Simulator,id=" + self.selected["udid"], "-destination-timeout", "30",
+            "-destination", "platform=iOS Simulator,id=" + self.selected["udid"], "-destination-timeout", "300",
             "-parallel-testing-enabled", "NO", "-maximum-concurrent-test-simulator-destinations", "1",
             "-collect-test-diagnostics", "never", "-default-test-execution-time-allowance", str(self.execution_profile["prepare_case_seconds"]),
             "-maximum-test-execution-time-allowance", str(self.execution_profile["prepare_case_seconds"]), "-derivedDataPath", str(derived),
@@ -260,10 +274,23 @@ class Bootstrap(process.Smoke):
         if self.execution_profile["prepare_case_seconds"] == 300:
             self.ops.env["TEST_RUNNER_TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"] = "hosted-intel-v1"
         failure = None
+        attempts = 2 if self.execution_profile["architecture"] == "x86_64" else 1
         try:
-            self.command("prepare-ui", argv, self.execution_profile["prepare_command_seconds"])
-        except Exception as error:
-            failure = error
+            for attempt in range(1, attempts + 1):
+                try:
+                    self.command("prepare-ui", argv, self.execution_profile["prepare_command_seconds"])
+                    failure = None
+                    break
+                except Exception as error:
+                    failure = error
+                    if attempt < attempts and self.runner_crash_before_connection():
+                        first = self.out / "prepare.xcresult"
+                        if first.exists():
+                            first.rename(self.out / "prepare-attempt1.xcresult")
+                        self.report.setdefault("prepare_retries", []).append(
+                            {"attempt": attempt, "error": repr(error)})
+                        continue
+                    break
         finally:
             self.ops.env = previous
         # Keep a completed failed result too; an inspection can never erase the
