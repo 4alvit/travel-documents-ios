@@ -393,7 +393,7 @@ class BoundaryTests(unittest.TestCase):
     def test_ci_artifacts_bind_run_attempt_without_broadening_recovery_uploads(self):
         workflow=(HERE.parent/'.github/workflows/ci.yml').read_text()
         names=[line.strip() for line in workflow.splitlines() if 'name: TripDocket-' in line]
-        self.assertEqual(len(names),8)
+        self.assertEqual(len(names),9)
         self.assertEqual(len(set(names)),8)
         self.assertEqual({name.split('${{')[0].strip() for name in names},
                          {'name: TripDocket-tests-core-purchase-', 'name: TripDocket-tests-ui-guidance-',
