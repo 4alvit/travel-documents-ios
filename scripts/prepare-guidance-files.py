@@ -238,7 +238,7 @@ class Bootstrap(process.Smoke):
             require(self.result_manifest(original) == manifest, "Original preparation result mutated during reading")
             self.report["original_result"]["unchanged_after_reader"] = True
 
-    def runner_crash_before_connection(self):
+    def runner_initialization_failure(self):
         rows = self.report.get("commands", [])
         if not rows:
             return False
@@ -248,7 +248,9 @@ class Bootstrap(process.Smoke):
             if path and Path(path).is_file():
                 text = Path(path).read_text(errors="replace")
                 if ("Test crashed with signal kill before establishing connection" in text
-                        or "Early unexpected exit, operation never finished bootstrapping" in text):
+                        or "Early unexpected exit, operation never finished bootstrapping" in text
+                        or "The test runner failed to initialize for UI testing" in text
+                        or "Timed out waiting for AX loaded notification" in text):
                     return True
         return False
 
@@ -283,7 +285,7 @@ class Bootstrap(process.Smoke):
                     break
                 except Exception as error:
                     failure = error
-                    if attempt < attempts and self.runner_crash_before_connection():
+                    if attempt < attempts and self.runner_initialization_failure():
                         first = self.out / "prepare.xcresult"
                         if first.exists():
                             first.rename(self.out / "prepare-attempt1.xcresult")

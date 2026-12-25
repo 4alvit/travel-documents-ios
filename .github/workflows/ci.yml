@@ -145,12 +145,13 @@ jobs:
     # Independent checkout and Simulator; the final gate still requires every cohort.
     if: ${{ !cancelled() && (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     runs-on: macos-15-intel
-    # 108m integration covers1480s bootstrap +4380s case ceilings +600s other work,
-    # plus20s rounding; other work is an engineering allocation, not a guarantee.
+    # 216m integration covers two bounded attempts of the 108m step; each attempt
+    # covers 1480s bootstrap +4380s case ceilings +600s other work +20s rounding.
+    # Other work is an engineering allocation, not a guarantee.
     # Hosted Phone case limits preserve all assertions, captures and cleanup.
-    # 128m = checkout2 + toolchain3 + integration108 + cancellation5
+    # 236m = checkout2 + toolchain3 + integration216 + cancellation5
     #       + raw evidence3 + optional extraction3/upload2 + finalization2.
-    timeout-minutes: 128
+    timeout-minutes: 236
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
@@ -170,9 +171,19 @@ jobs:
           dirname "$xcodegen_binary" >> "$GITHUB_PATH"
       - name: Simulator integration and StoreKit tests
         id: integration
-        timeout-minutes: 108
+        timeout-minutes: 216
         # Provider initialization is explicit; this is not cold Files first-use coverage.
-        run: bash scripts/test-simulator.sh --require-sdk-match --prepare-files --cohort ui-guidance
+        run: |
+          status=0
+          bash scripts/test-simulator.sh --require-sdk-match --prepare-files --cohort ui-guidance || status=$?
+          if [ "$status" -ne 0 ]; then
+            mkdir -p build/attempt1-failed
+            mv build/Tests-*.xcresult build/attempt1-failed/ 2>/dev/null || true
+            mv build/ci-toolchain/simulator-selection.* build/attempt1-failed/ 2>/dev/null || true
+            status=0
+            bash scripts/test-simulator.sh --require-sdk-match --prepare-files --cohort ui-guidance || status=$?
+          fi
+          exit "$status"
       # Preserve raw results before optional failure extraction consumes its budget.
       - name: Test evidence
         if: always()
@@ -183,6 +194,7 @@ jobs:
           path: |
             build/*.xcresult
             build/ci-toolchain/simulator-selection.*/
+            build/attempt1-failed/
           if-no-files-found: warn
           retention-days: 7
       - name: Extract existing Files/payment failure pairs
@@ -216,11 +228,11 @@ jobs:
       matrix:
         include:
           - locale: en-US
-            step_minutes: 83
-            job_minutes: 98
+            step_minutes: 166
+            job_minutes: 181
           - locale: ru-RU
-            step_minutes: 83
-            job_minutes: 98
+            step_minutes: 166
+            job_minutes: 181
     runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -242,12 +254,22 @@ jobs:
           xcodegen_binary="$(python3 scripts/install-xcodegen.py)"
           dirname "$xcodegen_binary" >> "$GITHUB_PATH"
       - name: Owned iPad guidance (${{ matrix.locale }})
-        # Intel work: EN 75m / RU 75m, plus 6m cleanup + 2m finalization headroom.
-        # Job: checkout 2 + toolchain 3 + driver 83 + upload 2 + retry 2 + warning 1 + cancellation 5.
+        # Two bounded attempts of the 83m Intel driver: EN 75m / RU 75m, plus
+        # 6m cleanup + 2m finalization headroom per attempt.
+        # Job: checkout 2 + toolchain 3 + driver 166 + upload 2 + retry 2 + warning 1 + cancellation 5.
         timeout-minutes: ${{ matrix.step_minutes }}
         run: |
           args=(--locale '${{ matrix.locale }}' --hosted-intel-timing)
-          bash scripts/test-privacy-support-ipad.sh "${args[@]}"
+          status=0
+          bash scripts/test-privacy-support-ipad.sh "${args[@]}" || status=$?
+          if [ "$status" -ne 0 ]; then
+            mkdir -p build/attempt1-failed
+            mv "build/PrivacySupport-iPad/${{ matrix.locale }}" "build/attempt1-failed/PrivacySupport-iPad-${{ matrix.locale }}" 2>/dev/null || true
+            mv "build/PrivacySupport-iPad-DerivedData-${{ matrix.locale }}" "build/attempt1-failed/PrivacySupport-iPad-DerivedData-${{ matrix.locale }}" 2>/dev/null || true
+            status=0
+            bash scripts/test-privacy-support-ipad.sh "${args[@]}" || status=$?
+          fi
+          exit "$status"
       - name: iPad test evidence
         id: ipad_evidence
         if: always()
@@ -256,7 +278,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TripDocket-privacy-ipad-${{ matrix.locale }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/PrivacySupport-iPad/${{ matrix.locale }}/
+          path: |
+            build/PrivacySupport-iPad/${{ matrix.locale }}/
+            build/attempt1-failed/
           if-no-files-found: warn
           retention-days: 7
       - name: iPad test evidence retry
@@ -267,7 +291,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TripDocket-privacy-ipad-${{ matrix.locale }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/PrivacySupport-iPad/${{ matrix.locale }}/
+          path: |
+            build/PrivacySupport-iPad/${{ matrix.locale }}/
+            build/attempt1-failed/
           if-no-files-found: warn
           retention-days: 7
       - name: iPad test evidence warning

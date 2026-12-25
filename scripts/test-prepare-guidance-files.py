@@ -124,6 +124,28 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(runner.report["prepare_retries"][0]["attempt"], 1)
         self.assertEqual(runner.report["status"], "provider_ready")
 
+    def test_intel_prepare_ui_retries_once_after_runner_ax_initialization_timeout(self):
+        runner = self.make(architecture="x86_64")
+        original = runner.command
+        calls = []
+        def command(label, argv, cap):
+            if label == "prepare-ui":
+                calls.append(label)
+                if len(calls) == 1:
+                    result = runner.out / "prepare.xcresult"; result.mkdir(); (result / "Data").mkdir()
+                    (result / "Info.plist").write_bytes(b"failed-result")
+                    log = runner.out / "prepare-ui-stderr.log"
+                    log.write_text("TripfolioUITests-Runner encountered an error (The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification))")
+                    runner.report["commands"].append({"id": label, "logs": {"stderr": str(log)}})
+                    raise RuntimeError("Nonzero command exit: 65")
+            return original(label, argv, cap)
+        runner.command = command
+        self.assertEqual(self.run_bootstrap(runner), 0, runner.report)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue((runner.out / "prepare-attempt1.xcresult").exists())
+        self.assertEqual(runner.report["prepare_retries"][0]["attempt"], 1)
+        self.assertEqual(runner.report["status"], "provider_ready")
+
     def test_intel_bootstrap_preserves_selected_architecture_and_provider(self):
         runner = self.make(architecture="x86_64")
         sentinel = runner.group / "File Provider Storage/sentinel"
@@ -452,8 +474,8 @@ class ShellBoundary(s.ShellTests):
         text = (HERE.parent / ".github/workflows/ci.yml").read_text()
         guidance = text.split("  ui_guidance:\n", 1)[1].split("  privacy_ipad:\n", 1)[0]
         integration = guidance.split("      - name: Simulator integration and StoreKit tests\n", 1)[1]
-        self.assertIn("    timeout-minutes: 128\n", guidance)
-        self.assertIn("        timeout-minutes: 108\n", integration)
+        self.assertIn("    timeout-minutes: 236\n", guidance)
+        self.assertIn("        timeout-minutes: 216\n", integration)
         core = text.split("  validate:\n", 1)[1].split("  ui_guidance:\n", 1)[0]
         core_integration = core.split("      - name: Simulator integration and StoreKit tests\n", 1)[1].split(
             "      - name:", 1)[0]
@@ -468,7 +490,7 @@ class ShellBoundary(s.ShellTests):
         self.assertEqual(sum(native_cases), 4380)
         self.assertEqual(m.EXECUTION_PROFILES["x86_64"]["work_seconds"]
                          + m.STOP + m.WRITE + sum(native_cases) + 600 + 20, 108 * 60)
-        self.assertEqual(2 + 3 + 108 + 5 + 3 + 3 + 2 + 2, 128)
+        self.assertEqual(2 + 3 + 216 + 5 + 3 + 3 + 2 + 2, 236)
         self.assertEqual(guidance.count("        timeout-minutes: 3\n"), 3)
         self.assertEqual(guidance.count("        timeout-minutes: 2\n"), 2)
 

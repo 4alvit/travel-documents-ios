@@ -872,10 +872,11 @@ class DriverTests(unittest.TestCase):
             self.assertRegex(independent_lane,r'(?m)^    needs: \[scope\]$')
             self.assertIn("if: ${{ !cancelled() && (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}",independent_lane)
         self.assertIn('fail-fast: false',lane);self.assertIn('max-parallel: 2',lane)
-        for locale,step,job in [('en-US',83,98),('ru-RU',83,98)]:
+        for locale,step,job in [('en-US',166,181),('ru-RU',166,181)]:
             self.assertIn(f'- locale: {locale}\n            step_minutes: {step}\n            job_minutes: {job}',lane)
             profile=ipad.execution_profile('x86_64',locale)
-            self.assertEqual(step*60-profile['work_seconds']-profile['cleanup_seconds'],120)
+            self.assertEqual(step,2*83)
+            self.assertEqual(83*60-profile['work_seconds']-profile['cleanup_seconds'],120)
             self.assertEqual(job,2+3+step+2+2+1+5)
         self.assertEqual(lane.count('        timeout-minutes: 2\n'),3)
         self.assertEqual(lane.count('        timeout-minutes: 1\n'),1)
@@ -886,10 +887,14 @@ class DriverTests(unittest.TestCase):
         self.assertIn('name: iPad privacy and support (${{ matrix.locale }})',lane)
         self.assertIn('--hosted-intel-timing', lane)
         self.assertIn("""args=(--locale '${{ matrix.locale }}' --hosted-intel-timing)
-          bash scripts/test-privacy-support-ipad.sh "${args[@]}"
+          status=0
+          bash scripts/test-privacy-support-ipad.sh "${args[@]}" || status=$?
 """, lane)
+        self.assertEqual(lane.count('bash scripts/test-privacy-support-ipad.sh "${args[@]}"'), 2)
+        self.assertIn('attempt1-failed', lane)
         self.assertIn('name: TripDocket-privacy-ipad-${{ matrix.locale }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}',lane)
-        self.assertIn('path: build/PrivacySupport-iPad/${{ matrix.locale }}/',lane)
+        self.assertIn('build/PrivacySupport-iPad/${{ matrix.locale }}/',lane)
+        self.assertIn('build/attempt1-failed/',lane)
         self.assertIn('timeout-minutes: ${{ matrix.job_minutes }}',lane)
         self.assertIn('timeout-minutes: ${{ matrix.step_minutes }}',lane)
         gate=workflow.split('  gate:',1)[1]
