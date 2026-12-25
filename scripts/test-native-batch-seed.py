@@ -142,7 +142,8 @@ class SeedGuards(unittest.TestCase):
         self.assertEqual(create.count(recovery_call), 1)
         self.assertLess(create.index("source.element.tap()"), create.index(recovery_call))
         self.assertIn("Self.recoveryInitialRootObservationTimeout(", create)
-        self.assertIn('Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])', create)
+        self.assertIn('Self.isHostedRecoveryProfile(recoveryProfile)', create)
+        self.assertIn('recoveryProfile == "hosted-intel-v1"', create)
         self.assertLess(recovery.index('try recoveryConfiguration(phase: "prepare")'), recovery.index("let rootObservationTimeout"))
         remaining = remaining.replace(create, "", 1)
         self.assertNotIn("initialTimeout: .seconds(30)",remaining)
@@ -954,7 +955,8 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
                     debugARMSimulator: policy == "arm-hosted")
             }
             let timeout = recoveryFolderTextObservationTimeout(
-                hosted: policy != "batch" && isHostedRecoveryProfile(env["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]))
+                hosted: policy != "batch" && isHostedRecoveryProfile(env["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]),
+                intel: policy == "hosted")
             selectedSeconds = Double(timeout.components.seconds)
             try await observeNativeFolderTextCompletion(expectedName: expected, timeout: timeout,
                 foreground: {
@@ -1003,7 +1005,7 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
                 },
                 now: {
                     clockCalls += 1
-                    if scenario == "classification-at-deadline" && clockCalls == 8 { elapsed = 60 }
+                    if scenario == "classification-at-deadline" && clockCalls == 8 { elapsed = 240 }
                     return epoch.advanced(by: .seconds(elapsed))
                 },
                 pause: { duration in
@@ -1074,8 +1076,13 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
         self.assertEqual(self.probe("cancel-picker")["decoded_trace"]["outcome"], "cancelled")
 
     def test_actual_frozen_ownership_rejects_foreign_or_changed_editor_environment(self):
-        for shape in ["wrong-provider", "duplicate-picker", "duplicate-root", "duplicate-grid", "duplicate-nav", "duplicate-title", "wrong-title", "duplicate-editor", "disabled-editor", "editor-outside-cell-ancestry", "editor-outside-grid", "editor-outside-window", "editor-under-keyboard", "nonfinite-editor", "second-cell", "missing-keyboard", "missing-window", "root-outside-picker", "nav-outside-root", "grid-outside-root", "oversized-tree", "environment-too-deep"]:
+        for shape in ["wrong-provider", "duplicate-picker", "duplicate-root", "duplicate-grid", "duplicate-nav", "duplicate-title", "wrong-title", "duplicate-editor", "disabled-editor", "editor-outside-cell-ancestry", "editor-outside-grid", "editor-outside-window", "editor-under-keyboard", "nonfinite-editor", "second-cell", "missing-window", "root-outside-picker", "nav-outside-root", "grid-outside-root", "oversized-tree", "environment-too-deep", "without-keyboard:wrong-value"]:
             with self.subTest(shape=shape): self.assertEqual(self.probe("shape:" + shape)["result"], "rejected")
+
+    def test_actual_observer_accepts_exact_value_without_software_keyboard_after_typing(self):
+        value = self.probe("shape:missing-keyboard")
+        self.assertEqual(value["result"], "passed")
+        self.assertEqual(value["decoded_trace"]["outcome"], "completed")
 
     def test_actual_diagnostics_keep_first_eight_and_explicit_overflow(self):
         value = self.probe("overflow"); trace = value["decoded_trace"]
@@ -1100,7 +1107,7 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
     def test_actual_hosted_recovery_observation_admits_measured_delay_only_with_validated_profile(self):
         value = self.probe("observed-slow-picker", policy="hosted")
         self.assertEqual(value["result"], "passed")
-        self.assertEqual(value["selectedSeconds"], 60)
+        self.assertEqual(value["selectedSeconds"], 240)
         self.assertEqual(value["decoded_trace"]["observations"][0]["valueKind"], "exact")
         for policy in ["ordinary", "batch"]:
             with self.subTest(policy=policy):
@@ -1124,20 +1131,20 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
 
     def test_actual_hosted_recovery_observation_retains_strict_boundaries_and_cancellation(self):
         for stage in ["foreground", "picker", "application"]:
-            for duration in [59.999, 60, 60.001]:
+            for duration in [239.999, 240, 240.001]:
                 with self.subTest(stage=stage, duration=duration):
                     value = self.probe(f"boundary-{stage}:{duration}", policy="hosted")
-                    self.assertEqual(value["result"], "passed" if duration < 60 else "rejected")
-                    if duration >= 60 and stage == "foreground": self.assertEqual(value["pickerCalls"], 0)
-                    if duration >= 60 and stage == "picker": self.assertEqual(value["applicationCalls"], 0)
+                    self.assertEqual(value["result"], "passed" if duration < 240 else "rejected")
+                    if duration >= 240 and stage == "foreground": self.assertEqual(value["pickerCalls"], 0)
+                    if duration >= 240 and stage == "picker": self.assertEqual(value["applicationCalls"], 0)
         for scenario in ["cancel-picker", "cancel-pause", "query-error", "background", "foreign", "duplicate", "classification-at-deadline"]:
             with self.subTest(scenario=scenario):
                 self.assertEqual(self.probe(scenario, policy="hosted")["result"], "rejected")
         late = self.source.replace('guard now() < deadline else', 'guard true else', 1)
         self.assertNotEqual(late, self.source)
-        self.assertEqual(self.probe("boundary-application:60", self.compile(late, "hosted-late"),
+        self.assertEqual(self.probe("boundary-application:240", self.compile(late, "hosted-late"),
                                     policy="hosted")["result"], "passed")
-        short = self.source.replace('hosted ? .seconds(60) : .seconds(15)', '.seconds(15)', 1)
+        short = self.source.replace('if intel { return .seconds(240) }', 'if intel { return .seconds(15) }', 1)
         self.assertNotEqual(short, self.source)
         self.assertEqual(self.probe("observed-slow-picker", self.compile(short, "hosted-short"),
                                     policy="hosted")["result"], "rejected")
