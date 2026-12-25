@@ -129,7 +129,7 @@ class SeedGuards(unittest.TestCase):
         create, provider_only = recovery.split("        } else {",1)
         create = create.split("        if createFolder {",1)[1]
         # Batch cold preparation keeps 45s; batchfolder keeps 30s.
-        # Recovery uses only its already-validated hosted 45s/manual 30s policy.
+        # Recovery uses its validated Intel 90s, ARM hosted 45s and manual 30s policy.
         # Provider-only preparation keeps its iPad-aware route and initial wait.
         remaining = UI
         for name, caller, seconds in (("batch prepare",case,45),("batch folder",folder,30)):

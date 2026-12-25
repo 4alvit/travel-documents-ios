@@ -697,7 +697,8 @@ final class Harness {
     }
     func openNativeFilesRoot(_ app: XCUIApplication, initialTimeout: Duration) async throws -> Element {
         let hosted = ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]
-        let expected: Duration = ["hosted-intel-v1", "hosted-arm-v1"].contains(hosted ?? "") ? .seconds(45) : .seconds(30)
+        let expected: Duration = hosted == "hosted-intel-v1" ? .seconds(90)
+            : hosted == "hosted-arm-v1" ? .seconds(45) : .seconds(30)
         precondition(initialTimeout == expected); world.events.append("root")
         if world.scenario == "root-failed" { throw BatchTestFailure(message: "root") }
         if world.scenario == "saved-at-root" { world.saved = 1 }
