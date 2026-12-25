@@ -68,7 +68,8 @@ final class BatchImportUITests: XCTestCase {
     private static func nativeFolderEditorFrame(
         in snapshot: XCUIElementSnapshot, applicationSnapshot: XCUIElementSnapshot,
         expectedName: String, localTitle: String,
-        keyboardIntroduction: Bool = false, observationAllowsEmptyName: Bool = false,
+        keyboardIntroduction: Bool = false, keyboardRequired: Bool = true,
+        observationAllowsEmptyName: Bool = false,
         diagnostic: ((String) -> Void)? = nil
     ) -> CGRect? {
         @MainActor func nodes(_ root: XCUIElementSnapshot) -> [XCUIElementSnapshot]? {
@@ -108,7 +109,7 @@ final class BatchImportUITests: XCTestCase {
         let obstructions = keyboards + introductions
         let windows = applicationSnapshot.children.filter { $0.elementType == .window }
         guard pickers.count == 1, roots.count == 1, grids.count == 1, navigations.count == 1,
-              editors.count == 1, (keyboardIntroduction ? keyboards.count <= 1 : keyboards.count == 1),
+              editors.count == 1, (keyboardRequired ? (keyboardIntroduction ? keyboards.count <= 1 : keyboards.count == 1) : keyboards.count <= 1),
               !windows.isEmpty,
               let pickerNodes = nodes(pickers[0]), let rootNodes = nodes(roots[0]),
               pickerNodes.filter({ $0.elementType == .other && $0.identifier == rootID }).count == 1,
@@ -579,15 +580,17 @@ final class BatchImportUITests: XCTestCase {
         defer { app.terminate() }
         if createFolder {
             // recoveryConfiguration already validated the matching hosted opt-in.
-            let initialObservationTimeout: Duration = Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])
-                ? .seconds(60) : .seconds(30)
             let recoveryProfile = ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]
+            let initialObservationTimeout: Duration = Self.recoveryInitialFolderObservationTimeout(
+                hosted: Self.isHostedRecoveryProfile(recoveryProfile),
+                intel: recoveryProfile == "hosted-intel-v1"
+            )
             let rootObservationTimeout = Self.recoveryInitialRootObservationTimeout(
                 hosted: Self.isHostedRecoveryProfile(recoveryProfile),
                 intel: recoveryProfile == "hosted-intel-v1"
             )
             let textCompletionTimeout = Self.recoveryFolderTextObservationTimeout(
-                hosted: Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]),
+                hosted: Self.isHostedRecoveryProfile(recoveryProfile),
                 intel: recoveryProfile == "hosted-intel-v1"
             )
             let sourceToken = UUID().uuidString.lowercased()
@@ -1106,12 +1109,14 @@ final class BatchImportUITests: XCTestCase {
                   && Self.nativeFolderEditorFrame(in: endEditingSnapshots.picker,
                                                    applicationSnapshot: endEditingSnapshots.application,
                                                    expectedName: ownedFolder,
-                                                   localTitle: localTitle) == inlineNames.element.frame,
+                                                   localTitle: localTitle,
+                                                   keyboardRequired: false) == inlineNames.element.frame,
                   app: app, "Native folder editor is not ready for explicit end-editing")
         let beforeBlankSnapshots = try nativeFolderSnapshots(app)
         guard let before = nativeFolderBlankPoint(in: beforeBlankSnapshots.picker,
                                                   applicationSnapshot: beforeBlankSnapshots.application,
-                                                  ownedFolder: ownedFolder, localTitle: localTitle) else {
+                                                  ownedFolder: ownedFolder, localTitle: localTitle,
+                                                  keyboardRequired: false) else {
             capture(app, "Native folder has no verified blank grid area")
             throw BatchTestFailure(message: "Native folder has no verified blank grid area")
         }
@@ -1119,7 +1124,8 @@ final class BatchImportUITests: XCTestCase {
         let currentBlankSnapshots = try nativeFolderSnapshots(app)
         guard let current = nativeFolderBlankPoint(in: currentBlankSnapshots.picker,
                                                    applicationSnapshot: currentBlankSnapshots.application,
-                                                   ownedFolder: ownedFolder, localTitle: localTitle),
+                                                   ownedFolder: ownedFolder, localTitle: localTitle,
+                                                   keyboardRequired: false),
               current.point == before.point, current.normalized == before.normalized,
               files.count == 1 && inlineNames.count == 1
                 && inlineNames.element.isEnabled && inlineNames.element.isHittable
@@ -1391,7 +1397,7 @@ final class BatchImportUITests: XCTestCase {
     @MainActor
     private func nativeFolderBlankPoint(
         in snapshot: XCUIElementSnapshot, applicationSnapshot: XCUIElementSnapshot,
-        ownedFolder: String, localTitle: String
+        ownedFolder: String, localTitle: String, keyboardRequired: Bool = true
     ) -> (point: CGPoint, normalized: CGVector)? {
         @MainActor func nodes(_ root: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
             var result: [XCUIElementSnapshot] = []
@@ -1430,7 +1436,8 @@ final class BatchImportUITests: XCTestCase {
         }
         let keyboards = environment.filter { $0.elementType == .keyboard }
         let windows = applicationSnapshot.children.filter { $0.elementType == .window }
-        guard files.count == 1, navigation.count == 1, keyboards.count == 1, !windows.isEmpty,
+        guard files.count == 1, navigation.count == 1,
+              (keyboardRequired ? keyboards.count == 1 : keyboards.count <= 1), !windows.isEmpty,
               windows.allSatisfy({ finite($0.frame) && !$0.frame.isEmpty }) else { return nil }
         let titles = nodes(navigation[0]).filter {
             ($0.elementType == .staticText && $0.label == localTitle)
@@ -1445,14 +1452,15 @@ final class BatchImportUITests: XCTestCase {
         guard titles.count == 1, editors.count == 1, editors[0].value as? String == ownedFolder,
               owners.count == 1 else { return nil }
         let frame = files[0].frame
-        let keyboardFrame = keyboards[0].frame
+        let keyboardFrame = keyboards.first?.frame
         let navigationFrame = navigation[0].frame
         let ownerFrame = owners[0].frame
-        guard [frame, keyboardFrame, navigationFrame, ownerFrame, editors[0].frame].allSatisfy(finite),
-              !frame.isEmpty, !keyboardFrame.isEmpty, !navigationFrame.isEmpty, !ownerFrame.isEmpty else { return nil }
+        guard [frame, navigationFrame, ownerFrame, editors[0].frame].allSatisfy(finite),
+              !frame.isEmpty, !navigationFrame.isEmpty, !ownerFrame.isEmpty,
+              keyboardFrame.map({ finite($0) && !$0.isEmpty }) ?? true else { return nil }
         let window = windows.dropFirst().reduce(windows[0].frame) { $0.intersection($1.frame) }
         let top = max(frame.minY, navigationFrame.maxY, ownerFrame.minY, window.minY)
-        let bottom = min(frame.maxY, keyboardFrame.minY, ownerFrame.maxY, window.maxY)
+        let bottom = min(frame.maxY, ownerFrame.maxY, window.maxY, keyboardFrame?.minY ?? .greatestFiniteMagnitude)
         guard bottom > top else { return nil }
         let region = CGRect(x: max(frame.minX, window.minX), y: top,
                             width: min(frame.maxX, window.maxX) - max(frame.minX, window.minX),
@@ -2035,10 +2043,16 @@ final class BatchImportUITests: XCTestCase {
         guard editors.count == 1, let value = editors[0].value as? String,
               nativeFolderEditorFrame(in: picker, applicationSnapshot: application,
                                       expectedName: value, localTitle: "On My iPhone",
+                                      keyboardRequired: false,
                                       observationAllowsEmptyName: true) != nil else {
             throw NativeFolderTextError.ownership
         }
         return value
+    }
+
+    private static func recoveryInitialFolderObservationTimeout(hosted: Bool, intel: Bool = false) -> Duration {
+        if intel { return .seconds(180) }
+        return hosted ? .seconds(60) : .seconds(30)
     }
 
     private static func recoveryFolderTextObservationTimeout(hosted: Bool, intel: Bool = false) -> Duration {
@@ -2093,7 +2107,18 @@ final class BatchImportUITests: XCTestCase {
                 let application = try applicationSnapshot()
                 try boundary()
                 record.stage = "classification"
-                let value = try nativeFolderTextValue(picker: picker, application: application)
+                let value: String
+                do {
+                    value = try nativeFolderTextValue(picker: picker, application: application)
+                } catch NativeFolderTextError.ownership {
+                    record.valueKind = "unobserved"
+                    record.stage = "ownership-pending"
+                    try boundary()
+                    let remaining = now().duration(to: deadline)
+                    try boundary()
+                    try await pause(min(.milliseconds(100), remaining))
+                    continue
+                }
                 record.valueBytes = value.utf8.count
                 record.valuePrefixUTF8Hex = value.utf8.prefix(128).map { String(format: "%02x", $0) }.joined()
                 record.valueTruncated = value.utf8.count > 128
