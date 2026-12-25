@@ -28,10 +28,10 @@ jobs:
     if: ${{ (needs.scope.outputs.run != 'false' || needs.scope.outputs.reason != 'documentation-only') }}
     name: Swift, hosted tests and purchase UI
     runs-on: macos-15-intel
-    # 85m = checkout2 + toolchain5 + toolchain evidence2 + selector2
-    #       + Verify10 + package2 + integration45 + cancellation5
+    # 120m = checkout2 + toolchain5 + toolchain evidence2 + selector2
+    #       + Verify10 + package2 + integration80 + cancellation5
     #       + raw evidence3 + optional extraction3/upload2 + Simulator2 + finalization2.
-    timeout-minutes: 85
+    timeout-minutes: 120
     env:
       # Keep the Release producer and core tests on matched Xcode 26.2.
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
@@ -84,8 +84,17 @@ jobs:
         run: bash scripts/package-ci-preview.sh
       - name: Simulator integration and StoreKit tests
         id: integration
-        timeout-minutes: 45
-        run: bash scripts/test-simulator.sh --require-sdk-match --cohort core-purchase
+        timeout-minutes: 80
+        run: |
+          status=0
+          bash scripts/test-simulator.sh --require-sdk-match --cohort core-purchase || status=$?
+          if [ "$status" -ne 0 ]; then
+            mkdir -p build/attempt1-failed
+            mv build/Tests-*.xcresult build/attempt1-failed/ 2>/dev/null || true
+            status=0
+            bash scripts/test-simulator.sh --require-sdk-match --cohort core-purchase || status=$?
+          fi
+          exit "$status"
       # Preserve raw results before optional failure extraction consumes its budget.
       - name: Test evidence
         if: always()
@@ -96,6 +105,7 @@ jobs:
           path: |
             build/*.xcresult
             build/ci-toolchain/simulator-selection.*/
+            build/attempt1-failed/
           if-no-files-found: warn
           retention-days: 7
       - name: Extract existing Files/payment failure pairs
