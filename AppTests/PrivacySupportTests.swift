@@ -68,7 +68,7 @@ final class PrivacySupportTests: XCTestCase {
         guard UIDevice.current.userInterfaceIdiom == .phone else {
             throw CoreTimingError.invalidProfile
         }
-        return 30
+        return 150
         #else
         throw CoreTimingError.invalidProfile
         #endif
