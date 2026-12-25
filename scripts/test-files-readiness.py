@@ -1430,7 +1430,7 @@ class RecoverySaveCompletionTests(unittest.TestCase):
             ('arm-hosted', ['-D', 'ARM_HOSTED_FIXTURE'], fixture),
             ('unsupported', [], fixture),
             ('old-cap', ['-D', 'HOSTED_FIXTURE'], fixture.replace(
-                '? .seconds(60) : .seconds(15)', '? .seconds(15) : .seconds(15)')),
+                '? .seconds(180)', '? .seconds(15)')),
         ):
             path = Path(cls.directory.name) / (name + '.swift')
             path.write_text(text)
@@ -1467,10 +1467,10 @@ class RecoverySaveCompletionTests(unittest.TestCase):
                 self.assertEqual(self.probe(binary=binary, profile=None), 'rejected 1 1 1 15')
 
     def test_pending_picker_with_settings_behind_never_completes(self):
-        self.assertEqual(self.probe(scenario='pending'), 'rejected 1 1 1 60')
+        self.assertEqual(self.probe(scenario='pending'), 'rejected 1 1 1 180')
 
     def test_absent_picker_without_settings_never_completes(self):
-        self.assertEqual(self.probe(scenario='no-settings'), 'rejected 1 1 1 60')
+        self.assertEqual(self.probe(scenario='no-settings'), 'rejected 1 1 1 180')
 
     def test_invalid_opt_in_rejects_before_save_or_deadline(self):
         for arguments in (
@@ -1824,7 +1824,7 @@ class HostedCoreAppearanceTests(unittest.TestCase):
         for name, flags, source in (
             ('hosted', ['-D', 'CORE_FIXTURE'], fixture),
             ('unsupported', [], fixture),
-            ('old-cap', ['-D', 'CORE_FIXTURE'], fixture.replace('return 30', 'return 5')),
+            ('old-cap', ['-D', 'CORE_FIXTURE'], fixture.replace('return 150', 'return 5')),
         ):
             path = Path(cls.directory.name) / (name + '.swift'); path.write_text(source)
             binary = path.with_suffix(''); cls.binaries[name] = binary
@@ -1842,7 +1842,7 @@ class HostedCoreAppearanceTests(unittest.TestCase):
         return result.stdout.strip()
 
     def test_delayed_real_expectation_and_old_cap_causal_rejection(self):
-        self.assertEqual(self.probe(), 'passed 30 1')
+        self.assertEqual(self.probe(), 'passed 150 1')
         self.assertEqual(self.probe(binary='old-cap'), 'timedOut 5 1')
 
     def test_missing_token_keeps_default_on_both_builds(self):
@@ -1853,8 +1853,8 @@ class HostedCoreAppearanceTests(unittest.TestCase):
                                            CORE_TEST_CALLBACK_AT='4'), 'passed 5 1')
 
     def test_swiftui_only_or_late_uikit_never_satisfies_wait(self):
-        self.assertEqual(self.probe(CORE_TEST_SWIFTUI_ONLY='1'), 'timedOut 30 1')
-        self.assertEqual(self.probe(CORE_TEST_CALLBACK_AT='31'), 'timedOut 30 1')
+        self.assertEqual(self.probe(CORE_TEST_SWIFTUI_ONLY='1'), 'timedOut 150 1')
+        self.assertEqual(self.probe(CORE_TEST_CALLBACK_AT='151'), 'timedOut 150 1')
 
     def test_invalid_token_build_or_device_rejects_before_wait(self):
         for options in ({'token': ''}, {'token': 'wrong'}, {'token': 'hosted-intel-core-v1 '},

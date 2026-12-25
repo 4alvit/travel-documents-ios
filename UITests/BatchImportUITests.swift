@@ -1769,9 +1769,10 @@ final class BatchImportUITests: XCTestCase {
     func testRecoveryExportFullBackupThroughFiles() async throws {
         let recoveryFolder = try recoveryConfiguration(phase: "export")
         // recoveryConfiguration has already validated the matching hosted opt-in.
+        let recoveryProfile = ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"]
         let saveCompletionTimeout: Duration =
-            Self.isHostedRecoveryProfile(ProcessInfo.processInfo.environment["TRIPDOCKET_RECOVERY_EXECUTION_PROFILE"])
-                ? .seconds(60) : .seconds(15)
+            recoveryProfile == "hosted-intel-v1" ? .seconds(180)
+            : Self.isHostedRecoveryProfile(recoveryProfile) ? .seconds(60) : .seconds(15)
         let app = XCUIApplication()
         app.terminate()
         defer { app.terminate() }

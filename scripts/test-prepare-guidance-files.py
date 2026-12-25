@@ -102,6 +102,28 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(runner.report["status"], "provider_ready")
         self.assertEqual(runner.report["host_cleanup"], {"active_groups": [], "unknown_spawn": False})
 
+    def test_intel_prepare_ui_retries_once_after_runner_crash_before_connection(self):
+        runner = self.make(architecture="x86_64")
+        original = runner.command
+        calls = []
+        def command(label, argv, cap):
+            if label == "prepare-ui":
+                calls.append(label)
+                if len(calls) == 1:
+                    result = runner.out / "prepare.xcresult"; result.mkdir(); (result / "Data").mkdir()
+                    (result / "Info.plist").write_bytes(b"failed-result")
+                    log = runner.out / "prepare-ui-stderr.log"
+                    log.write_text("Test crashed with signal kill before establishing connection")
+                    runner.report["commands"].append({"id": label, "logs": {"stderr": str(log)}})
+                    raise RuntimeError("Nonzero command exit: 65")
+            return original(label, argv, cap)
+        runner.command = command
+        self.assertEqual(self.run_bootstrap(runner), 0, runner.report)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue((runner.out / "prepare-attempt1.xcresult").exists())
+        self.assertEqual(runner.report["prepare_retries"][0]["attempt"], 1)
+        self.assertEqual(runner.report["status"], "provider_ready")
+
     def test_intel_bootstrap_preserves_selected_architecture_and_provider(self):
         runner = self.make(architecture="x86_64")
         sentinel = runner.group / "File Provider Storage/sentinel"
