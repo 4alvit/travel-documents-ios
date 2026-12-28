@@ -16,7 +16,7 @@
   "artifact_pattern": "release-assets*",
   "version_file": "VERSION",
   "release_notes": "CHANGELOG.md",
-  "toolkit_revision": "4b3bddac920c8dba040c330ac1e5488b27b26110",
+  "toolkit_revision": "6b70855d05f0fc2d731cdc3fd4ee04c05bc4ca3b",
   "change_scope": {
     "documentation_paths": [
       "docs/README.md"
@@ -52,7 +52,7 @@
     "required_build_receipts": [
       "release-inputs-simulator.json"
     ],
-    "toolkit_revision": "4b3bddac920c8dba040c330ac1e5488b27b26110"
+    "toolkit_revision": "6b70855d05f0fc2d731cdc3fd4ee04c05bc4ca3b"
   },
   "version_state": {
     "file": "VERSION"
