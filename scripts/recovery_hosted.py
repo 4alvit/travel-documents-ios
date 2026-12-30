@@ -58,7 +58,7 @@ def job_context(env, profile, machine):
     require(isinstance(attempt,str) and re.fullmatch(r'[1-9][0-9]*',attempt) is not None,
             'Invalid workflow run attempt')
     require(re.fullmatch(r'[0-9]+',env.get('GITHUB_RUN_ID','')) is not None,'Invalid run ID')
-    require(env.get('GITHUB_EVENT_NAME') in ['pull_request','push','workflow_dispatch','merge_group'],'Unsupported event')
+    require(env.get('GITHUB_EVENT_NAME') in ['pull_request','push','workflow_dispatch','merge_group','schedule'],'Unsupported event')
     require(re.fullmatch(r'[0-9a-f]{40}',env.get('GITHUB_SHA','')) is not None,'Invalid event SHA')
     require(not any(k.startswith(('SIMCTL_CHILD_','DYLD_','XCTest','TEST_RUNNER_')) for k in env),
             'Injected process environment')
@@ -130,6 +130,8 @@ def source_event(job, event, commit):
         result['merge_group_base'] = event['merge_group']['base_sha']
     elif kind == 'push':
         require(event.get('after') == commit['commit'] and job['GITHUB_REF']=='refs/heads/main','Push identity mismatch')
+    elif kind == 'schedule':
+        require(job['GITHUB_REF']=='refs/heads/main','Schedule identity mismatch')
     return result
 
 

@@ -313,6 +313,7 @@ class BoundaryTests(unittest.TestCase):
 
     def test_job_requires_matching_host_profile_and_valid_attempt(self):
         env=self.env();hosted.job_context(env,PROFILE,'x86_64')
+        hosted.job_context({**env,'GITHUB_EVENT_NAME':'schedule','GITHUB_REF':'refs/heads/main'},PROFILE,'x86_64')
         for key,value in [('GITHUB_ACTIONS','false'),('GITHUB_REPOSITORY','other/repo'),('GITHUB_JOB','validate'),
                           ('TRIPDOCKET_RUNNER_LABEL','macos-15'),('TRIPDOCKET_RUNNER_ENVIRONMENT','self-hosted'),
                           ('TRIPDOCKET_RUNNER_ARCH','ARM64'),('GITHUB_RUN_ATTEMPT','0'),('ImageVersion',''),
@@ -583,6 +584,10 @@ class BoundaryTests(unittest.TestCase):
         event['merge_group']={'head_sha':SHA,'base_sha':BASE}
         result=hosted.source_event({**job,'GITHUB_EVENT_NAME':'merge_group'},event,commit)
         self.assertEqual(result['merge_group_base'],BASE)
+        schedule={'repository':{'full_name':PROFILE['repository']}}
+        result=hosted.source_event({**job,'GITHUB_EVENT_NAME':'schedule','GITHUB_REF':'refs/heads/main'},schedule,commit)
+        self.assertEqual(result['kind'],'schedule')
+        with self.assertRaises(RuntimeError):hosted.source_event({**job,'GITHUB_EVENT_NAME':'schedule'},schedule,commit)
 
     def test_git_tree_rejects_links_submodules_duplicate_and_unsafe_names(self):
         entry='100644 blob '+SHA+'\tApp/a.swift\0'
