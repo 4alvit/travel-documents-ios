@@ -765,7 +765,7 @@ def main(argv=None):
         finally:
             for s,handler in old.items():signal.signal(s,handler)
     except BaseException as error:
-        print(json.dumps({'status':'DENIED_OR_FAILED','error':repr(error),'runtime_accepted':False}));return 1
+        print(json.dumps({'status':'DENIED_OR_FAILED','error':repr(error),'runtime_accepted':False}));return 2
 
 
 if __name__=='__main__':sys.exit(main())

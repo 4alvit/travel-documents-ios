@@ -74,6 +74,14 @@ directory, persisted job context and published artifact name bind the actual
 run and attempt. An existing directory for that same attempt is rejected, and
 evidence from a different attempt is never reused. All CI artifact names include
 the run ID and attempt so their evidence remains distinguishable.
+The workflow retries one failed recovery run (exit status 1). If the first
+attempt created its output directory, that directory moves to `attempt1-failed/`
+inside the final directory; if admission failed before creating it, the retry
+still runs. Admission failures exit with status 2 and are not retried. Each
+failed recovery run prints one single-line JSON summary to stdout with its
+status, up to five errors, total error count, output path and receipt path.
+Admission failures print the existing single-line `DENIED_OR_FAILED` JSON.
+The summary is a log aid; the receipt and artifacts remain the evidence.
 There is no separate local grant file, imported local capability record or
 automatic workflow rerun. These context checks are assertions about the job,
 not cryptographic remote attestation. The reviewed workflow plus the approved
