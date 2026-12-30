@@ -222,6 +222,15 @@ class BoundaryTests(unittest.TestCase):
                 'GITHUB_RUN_ATTEMPT':'1','GITHUB_RUN_ID':'123','GITHUB_EVENT_NAME':'pull_request',
                 'GITHUB_SHA':SHA,'GITHUB_REF':'refs/pull/1/merge'}
 
+    def test_failure_summary_names_short_errors_and_receipt(self):
+        out=self.root/'RecoveryHosted-1-1'
+        report={'status':'failed','errors':['Work: phase-export failed','Cleanup: offline','three','four','five','six']}
+        summary=hosted.failure_summary(report,out)
+        self.assertEqual(summary,{'status':'failed','errors':['Work: phase-export failed','Cleanup: offline',
+                         'three','four','five'],'error_count':6,'output':str(out),
+                         'receipt':str(out/'receipt.json')})
+        self.assertEqual(hosted.failure_summary({},out)['errors'],[])
+
     def test_arm_profile_cli_is_closed_and_legacy_default_is_unchanged(self):
         for args, expected in [(['--run'], 'hosted-intel-v1'),
                                (['--run', '--profile', 'hosted-arm-v1'], 'hosted-arm-v1')]:
@@ -430,6 +439,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn('        timeout-minutes: 210\n',attempt)
         self.assertIn('python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1',attempt)
         self.assertIn('attempt1-failed',attempt)
+        self.assertIn('if [ -d "$first" ]; then\n              mv "$first" "$failed"\n            fi',attempt)
         self.assertEqual(attempt.count('python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1'),2)
         evidence=recovery.split('      - name: Recovery evidence\n',1)[1]
         self.assertIn('        if: always()\n        timeout-minutes: 5\n',evidence)

@@ -349,7 +349,9 @@ jobs:
             first="build/RecoveryHosted-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
             failed="${first}-attempt1-failed"
             rm -rf "$failed"
-            mv "$first" "$failed"
+            if [ -d "$first" ]; then
+              mv "$first" "$failed"
+            fi
             status=0
             python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1 || status=$?
             if [ -d "$failed" ]; then

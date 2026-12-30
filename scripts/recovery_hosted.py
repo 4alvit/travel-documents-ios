@@ -725,6 +725,15 @@ class HostedRecovery(core.Recovery):
                     raise
 
 
+def failure_summary(report,out):
+    errors=report.get('errors')
+    rows=[str(item)[:300] for item in errors[:5]] if isinstance(errors,list) else []
+    summary={'status':report.get('status') or 'failed','errors':rows,
+             'error_count':len(errors) if isinstance(errors,list) else 0,
+             'output':str(out),'receipt':str(out/'receipt.json')}
+    return summary
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--run',action='store_true')
     parser.add_argument('--profile', choices=tuple(PROFILE_FILES), default='hosted-intel-v1')
@@ -748,7 +757,11 @@ def main(argv=None):
         runner=HostedRecovery(core.base.RealOps(env,workspace),out,profile,job,event,workspace,started,
                               execution_profile=selected_profile)
         old={s:signal.signal(s,runner.signal) for s in [signal.SIGTERM,signal.SIGINT]}
-        try:return runner.run()
+        try:
+            result=runner.run()
+            if result:
+                print(json.dumps(failure_summary(runner.report,out)),flush=True)
+            return result
         finally:
             for s,handler in old.items():signal.signal(s,handler)
     except BaseException as error:
