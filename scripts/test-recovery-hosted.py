@@ -222,6 +222,37 @@ class BoundaryTests(unittest.TestCase):
                 'GITHUB_RUN_ATTEMPT':'1','GITHUB_RUN_ID':'123','GITHUB_EVENT_NAME':'pull_request',
                 'GITHUB_SHA':SHA,'GITHUB_REF':'refs/pull/1/merge'}
 
+    def test_failure_summary_names_short_errors_and_receipt(self):
+        out=self.root/'RecoveryHosted-1-1'
+        report={'status':'failed','errors':['Work: phase-export failed','Cleanup: offline','three','four','five','six']}
+        summary=hosted.failure_summary(report,out)
+        self.assertEqual(summary,{'status':'failed','errors':['Work: phase-export failed','Cleanup: offline',
+                         'three','four','five'],'error_count':6,'output':str(out),
+                         'receipt':str(out/'receipt.json')})
+        self.assertEqual(hosted.failure_summary({},out)['errors'],[])
+
+    def test_main_prints_failure_summary_on_nonzero_run(self):
+        event=self.root/'event.json';event.write_text('{}')
+        out=self.root/'RecoveryHosted-123-1'
+        report={'status':'failed','errors':['Work: phase-export failed']}
+        class Fake:
+            def __init__(self,*args,**kwargs):self.report=report
+            def signal(self,*args):pass
+            def run(self):return 1
+        env={**self.env(),'GITHUB_WORKSPACE':str(HERE.parent),'GITHUB_EVENT_PATH':str(event)}
+        with patch.dict(os.environ,env,clear=True), \
+             patch.object(hosted.core,'json_file',side_effect=[PROFILE,{}]), \
+             patch.object(hosted,'job_context',return_value={'GITHUB_RUN_ID':'123'}), \
+             patch.object(hosted,'select_execution_profile',return_value='hosted-intel-v1'), \
+             patch.object(hosted.platform,'machine',return_value='x86_64'), \
+             patch.object(hosted,'attempt_output',return_value=out), \
+             patch.object(hosted,'HostedRecovery',Fake), \
+             contextlib.redirect_stdout(io.StringIO()) as text:
+            self.assertEqual(hosted.main(['--run','--profile','hosted-intel-v1']),1)
+        self.assertEqual(json.loads(text.getvalue()),{'status':'failed',
+                         'errors':['Work: phase-export failed'],'error_count':1,
+                         'output':str(out),'receipt':str(out/'receipt.json')})
+
     def test_arm_profile_cli_is_closed_and_legacy_default_is_unchanged(self):
         for args, expected in [(['--run'], 'hosted-intel-v1'),
                                (['--run', '--profile', 'hosted-arm-v1'], 'hosted-arm-v1')]:
@@ -229,7 +260,7 @@ class BoundaryTests(unittest.TestCase):
             with patch.object(hosted.core, 'json_file', return_value=profile) as read, \
                  patch.object(hosted, 'job_context', side_effect=RuntimeError('stop before work')), \
                  contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(hosted.main(args), 1)
+                self.assertEqual(hosted.main(args), 2)
                 read.assert_called_once_with(hosted.PROFILE_FILES[expected])
         with patch.object(hosted.core, 'json_file') as read, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(hosted.main(['--profile', 'hosted-arm-v1']), 0)
@@ -241,7 +272,7 @@ class BoundaryTests(unittest.TestCase):
             read.assert_not_called()
         with patch.object(hosted.core, 'json_file', return_value=PROFILE), \
              patch.object(hosted, 'job_context') as context, contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(hosted.main(['--run', '--profile', 'hosted-arm-v1']), 1)
+            self.assertEqual(hosted.main(['--run', '--profile', 'hosted-arm-v1']), 2)
             context.assert_not_called()
         with self.assertRaises(TypeError): hosted.PROFILE_FILES['other'] = Path('/tmp/profile.json')
 
@@ -309,10 +340,11 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(json.loads(text.getvalue())['native_calls'],0)
         with patch.dict(os.environ,{},clear=True),contextlib.redirect_stdout(io.StringIO()), \
              patch.object(hosted.core.base,'RealOps',side_effect=AssertionError('NO BOUNDARY')) as boundary:
-            self.assertEqual(hosted.main(['--run']),1);boundary.assert_not_called()
+            self.assertEqual(hosted.main(['--run']),2);boundary.assert_not_called()
 
     def test_job_requires_matching_host_profile_and_valid_attempt(self):
         env=self.env();hosted.job_context(env,PROFILE,'x86_64')
+        hosted.job_context({**env,'GITHUB_EVENT_NAME':'schedule','GITHUB_REF':'refs/heads/main'},PROFILE,'x86_64')
         for key,value in [('GITHUB_ACTIONS','false'),('GITHUB_REPOSITORY','other/repo'),('GITHUB_JOB','validate'),
                           ('TRIPDOCKET_RUNNER_LABEL','macos-15'),('TRIPDOCKET_RUNNER_ENVIRONMENT','self-hosted'),
                           ('TRIPDOCKET_RUNNER_ARCH','ARM64'),('GITHUB_RUN_ATTEMPT','0'),('ImageVersion',''),
@@ -429,6 +461,8 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn('        timeout-minutes: 210\n',attempt)
         self.assertIn('python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1',attempt)
         self.assertIn('attempt1-failed',attempt)
+        self.assertIn('if [ "$status" -eq 1 ]; then',attempt)
+        self.assertIn('if [ -d "$first" ]; then\n              mv "$first" "$failed"\n            fi',attempt)
         self.assertEqual(attempt.count('python3 -B scripts/recovery_hosted.py --run --profile hosted-intel-v1'),2)
         evidence=recovery.split('      - name: Recovery evidence\n',1)[1]
         self.assertIn('        if: always()\n        timeout-minutes: 5\n',evidence)
@@ -583,6 +617,10 @@ class BoundaryTests(unittest.TestCase):
         event['merge_group']={'head_sha':SHA,'base_sha':BASE}
         result=hosted.source_event({**job,'GITHUB_EVENT_NAME':'merge_group'},event,commit)
         self.assertEqual(result['merge_group_base'],BASE)
+        schedule={'repository':{'full_name':PROFILE['repository']}}
+        result=hosted.source_event({**job,'GITHUB_EVENT_NAME':'schedule','GITHUB_REF':'refs/heads/main'},schedule,commit)
+        self.assertEqual(result['kind'],'schedule')
+        with self.assertRaises(RuntimeError):hosted.source_event({**job,'GITHUB_EVENT_NAME':'schedule'},schedule,commit)
 
     def test_git_tree_rejects_links_submodules_duplicate_and_unsafe_names(self):
         entry='100644 blob '+SHA+'\tApp/a.swift\0'
@@ -2729,6 +2767,16 @@ class BoundaryTests(unittest.TestCase):
                 self.assertEqual(r.report['attempts']['native-files-adopt'],1)
         self.root=base
 
+    def test_snapshot_pin_reads_valid_receipt_larger_than_one_megabyte(self):
+        r,provider=self.files_runner()
+        r.report['padding']='x'*(2*hosted.core.MIB)
+        pin='a'*64
+        with patch.object(r,'comparator',return_value={'stage':'snapshot','manifest_sha256':pin}), \
+             patch.object(r,'snapshot_valid'):
+            r.take_snapshot('library')
+        self.assertEqual(r.before_pin,pin)
+        self.assertGreater((r.out/'receipt.json').stat().st_size,hosted.core.MIB)
+
     def test_native_create_flag_is_prepare_only_and_restores_inherited_environment(self):
         r,provider=self.files_runner();r.prepare_files_ui_baseline()
         r.host['developer_dir']='/Applications/Controlled.app/Contents/Developer'
@@ -4630,6 +4678,68 @@ class BoundaryTests(unittest.TestCase):
                 self.assertEqual(len(r.ops.processes),1)
                 self.root=old
 
+
+
+class RecoveryWorkflowRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(prefix='recovery-workflow-retry-')
+        self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name).resolve()
+        workflow=(HERE.parent/'.github/workflows/ci.yml').read_text()
+        step=workflow.split('      - name: One bounded recovery attempt\n',1)[1].split('      - name:',1)[0]
+        lines=step.split('        run: |\n',1)[1].splitlines()
+        self.assertTrue(lines and all(line.startswith('          ') for line in lines))
+        self.script='\n'.join(line[10:] for line in lines)+'\n'
+        self.bin=self.root/'bin';self.bin.mkdir()
+        fake=self.bin/'python3'
+        fake.write_text('''#!/bin/sh
+n=$(cat "$FAKE_COUNT_FILE" 2>/dev/null || echo 0)
+n=$((n+1))
+printf '%s\\n' "$n" > "$FAKE_COUNT_FILE"
+printf '%s\\n' "$*" >> "$FAKE_ARGV_FILE"
+if [ "$n" -eq 1 ]; then
+  if [ "$FAKE_FIRST_MAKE_DIR" = 1 ]; then
+    mkdir -p build/RecoveryHosted-123-1
+    printf first > build/RecoveryHosted-123-1/marker
+  fi
+  exit "$FAKE_FIRST_EXIT"
+fi
+exit "$FAKE_SECOND_EXIT"
+''')
+        fake.chmod(0o755)
+
+    def run_attempt(self, name, first_exit, second_exit=0, make_dir=0):
+        import subprocess
+        case=self.root/name;case.mkdir()
+        count=case/'count';argv=case/'argv'
+        env={**os.environ,'PATH':str(self.bin)+':/usr/bin:/bin','GITHUB_RUN_ID':'123',
+             'GITHUB_RUN_ATTEMPT':'1','FAKE_COUNT_FILE':str(count),'FAKE_ARGV_FILE':str(argv),
+             'FAKE_FIRST_EXIT':str(first_exit),'FAKE_SECOND_EXIT':str(second_exit),
+             'FAKE_FIRST_MAKE_DIR':str(make_dir)}
+        result=subprocess.run(['/bin/bash','-c',self.script],cwd=case,env=env,capture_output=True,text=True)
+        calls=int(count.read_text()) if count.exists() else 0
+        args=argv.read_text().splitlines() if argv.exists() else []
+        return result,calls,args,case
+
+    def test_retry_when_first_attempt_makes_no_directory(self):
+        result,calls,args,case=self.run_attempt('nodir',1,0)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(calls,2)
+        self.assertEqual(args,['-B scripts/recovery_hosted.py --run --profile hosted-intel-v1']*2)
+        self.assertFalse((case/'build/RecoveryHosted-123-1-attempt1-failed').exists())
+
+    def test_preserve_first_attempt_only_when_it_exists(self):
+        for name,second in [('second-ok',0),('second-fail',1)]:
+            with self.subTest(second=second):
+                result,calls,_,case=self.run_attempt(name,1,second,make_dir=1)
+                self.assertEqual(result.returncode,second,result.stderr)
+                self.assertEqual(calls,2)
+                marker=case/'build/RecoveryHosted-123-1/attempt1-failed/marker'
+                self.assertEqual(marker.read_text(),'first')
+
+    def test_admission_failure_is_not_retried(self):
+        result,calls,_,_=self.run_attempt('denied',2,0)
+        self.assertEqual(result.returncode,2,result.stderr)
+        self.assertEqual(calls,1)
 
 
 class ResourceAccountingTests(unittest.TestCase):

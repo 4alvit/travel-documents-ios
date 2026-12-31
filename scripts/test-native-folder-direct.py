@@ -714,7 +714,7 @@ class FolderDirectTests(unittest.TestCase):
 
     def test_editing_checks_keep_live_editor_actions_and_normal_navigation_hittability(self):
         case = native_folder_execution()
-        self.assertEqual(case.count("Self.nativeFolderEditorFrame("), 2)
+        self.assertEqual(case.count("Self.nativeFolderEditorFrame("), 3)
         self.assertIn("in: snapshots.picker, applicationSnapshot: snapshots.application", case)
         self.assertIn('expectedName: "untitled folder"', case)
         self.assertIn("expectedName: ownedFolder", case)
@@ -737,11 +737,15 @@ class FolderDirectTests(unittest.TestCase):
         self.assertNotIn("scopedPickers", pretype)
         self.assertNotIn(".tap()", pretype)
         self.assertNotIn("sleep", pretype)
-        end = case[case.index("try check(files.count == 1 && inlineNames.count == 1"):case.index("guard let before = nativeFolderBlankPoint")]
+        end = case[case.index("let initialEditorSnapshots = try nativeFolderSnapshots(app)"):case.index("guard let before = nativeFolderBlankPoint")]
+        self.assertIn("in: initialEditorSnapshots.picker", end)
+        self.assertIn("applicationSnapshot: initialEditorSnapshots.application", end)
+        self.assertIn("try check(files.count == 1 && inlineNames.count == 1", end)
         self.assertIn("inlineNames.element.isEnabled && inlineNames.element.isHittable", end)
-        self.assertIn("== inlineNames.element.frame", end)
-        self.assertIn("in: endEditingSnapshots.picker", end)
-        self.assertIn("applicationSnapshot: endEditingSnapshots.application", end)
+        self.assertIn("inlineNames.element.value as? String == ownedFolder", end)
+        self.assertIn("inlineNames.element.tap()", end)
+        self.assertIn('wait("Native folder editor did not restore keyboard focus"', end)
+        self.assertIn("timeout: textCompletionTimeout", end)
         normal = UI[UI.index("    private func isRecoveryFolder"): ]
         self.assertIn("navigation.exists && titles.count == 1 && titles.element(boundBy: 0).isHittable", normal.split("\n    private func", 1)[0])
 
@@ -854,7 +858,7 @@ class FolderDirectTests(unittest.TestCase):
         self.assertLess(case.index("rename.element.tap()"), first)
         self.assertLess(first, case.index("let pretypeLiveReady"))
         self.assertLess(case.index("inlineNames.element.typeText(ownedFolder)"), second)
-        self.assertLess(second, case.index("let endEditingSnapshots"))
+        self.assertLess(second, case.index("let initialEditorSnapshots"))
         initial_wait = case[case.index('try await wait("Native folder has neither'):first]
         rename_wait = case[case.index('try await wait("Native folder Rename did not'):first]
         self.assertIn("Self.nativeFolderInitialState(", initial_wait)
@@ -888,9 +892,20 @@ class FolderDirectTests(unittest.TestCase):
         case = native_folder_execution()
         request = "files.element.coordinate(withNormalizedOffset: current.normalized).tap()"
         self.assertEqual(case.count(request), 1)
-        handoff = case[case.index(request) + len(request):]
+        after_tap = case[case.index(request) + len(request):]
+        commit = 'try await wait("Native folder rename did not commit to the exact owned destination", app: app,'
+        self.assertEqual(after_tap.count(commit), 1)
+        saved_check = "try check(saved.count == 0 && !failed.exists, app: app,"
+        self.assertIn(saved_check, after_tap)
+        self.assertLess(after_tap.index(commit), after_tap.index(saved_check))
+        commit_wait = after_tap[after_tap.index(commit):after_tap.index(saved_check)]
+        self.assertIn("inlineNames.count == 0", commit_wait)
+        self.assertIn("isRecoveryFolder(ownedFolder, navigation: navigation.element)", commit_wait)
+        self.assertIn("directory.count == 1", commit_wait)
+        self.assertIn("timeout: textCompletionTimeout", commit_wait)
+        handoff = after_tap[after_tap.index(saved_check):]
         ordered = [
-            "try check(saved.count == 0 && !failed.exists, app: app,",
+            saved_check,
             'capture(app, "Native folder rename requested; host empty-folder verification pending")',
             "app.terminate()",
             'try await wait("Native-folder fixture did not stop before host verification", app: app)',

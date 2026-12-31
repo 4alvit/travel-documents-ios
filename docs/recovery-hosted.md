@@ -74,6 +74,14 @@ directory, persisted job context and published artifact name bind the actual
 run and attempt. An existing directory for that same attempt is rejected, and
 evidence from a different attempt is never reused. All CI artifact names include
 the run ID and attempt so their evidence remains distinguishable.
+The workflow retries one failed recovery run (exit status 1). If the first
+attempt created its output directory, that directory moves to `attempt1-failed/`
+inside the final directory; if admission failed before creating it, the retry
+still runs. Admission failures exit with status 2 and are not retried. Each
+failed recovery run prints one single-line JSON summary to stdout with its
+status, up to five errors, total error count, output path and receipt path.
+Admission failures print the existing single-line `DENIED_OR_FAILED` JSON.
+The summary is a log aid; the receipt and artifacts remain the evidence.
 There is no separate local grant file, imported local capability record or
 automatic workflow rerun. These context checks are assertions about the job,
 not cryptographic remote attestation. The reviewed workflow plus the approved
@@ -323,9 +331,20 @@ the host's complete backup metadata and original-byte verification before reset.
 After the prepare case passes and its process group closes, the host adopts
 exactly one native-created leaf. The pre-boot absence proof, no-follow ancestor
 and inode checks, and complete empty-directory check must all pass before export.
-Recovery does not create a provider directory on the host, fall back to host
-creation, retry the UI action or prepare backup bytes. The three cases, 180-second
-prepare allowance, global work deadline and cleanup reserve are unchanged.
+The prepare fixture must observe the editor disappear and the exact owned
+folder open or appear as a named cell before it terminates. When the long text
+observation allowed Files to dismiss the keyboard, the fixture first taps the
+live inline editor once to restore keyboard focus, then performs the existing
+single validated blank-grid end-editing tap. Without that focus the tap can
+only re-open the keyboard and the rename never commits. A local reproduction
+observed the exact folder on disk about 0.5 seconds after the focused tap. The
+failed hosted Intel run stopped with the editor still focused and no exact
+folder in the host scan. Recovery does not create a provider directory on the
+host, fall back to host creation, retry the UI action or prepare backup bytes.
+The three cases, 180-second prepare allowance, global work deadline and cleanup
+reserve are unchanged. The receipt pin checks read the complete receipt up to
+the same 32 MiB sidecar cap instead of the one-megabyte JSON default, so a
+larger valid receipt does not fail restore authorization.
 
 Run 41771491849 failed when native Files could not resolve the selected backup
 bookmark and returned no usable URL. This boundary precedes application restore;

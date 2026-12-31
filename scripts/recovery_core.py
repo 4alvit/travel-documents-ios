@@ -1278,11 +1278,11 @@ class Recovery:
         self.before_pin = pin
         self.report['before_reset_pin'] = pin
         self.save()
-        require(json_file(self.out/'receipt.json')['before_reset_pin']==pin,'Snapshot pin was not durably recorded')
+        require(json_file(self.out/'receipt.json',32*MIB)['before_reset_pin']==pin,'Snapshot pin was not durably recorded')
 
     def authorize_restore(self):
         require(self.report.get('phase_passed',{}).get('export') is True and self.before_pin,'Export or snapshot gate incomplete')
-        require(json_file(self.out/'receipt.json').get('before_reset_pin')==self.before_pin,'Durable snapshot pin missing')
+        require(json_file(self.out/'receipt.json',32*MIB).get('before_reset_pin')==self.before_pin,'Durable snapshot pin missing')
         self.snapshot_valid(self.out/'BeforeReset',self.before_pin)
         self.verify_original_results()
 

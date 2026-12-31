@@ -1102,21 +1102,30 @@ final class BatchImportUITests: XCTestCase {
         try await acknowledgeNativeFolderKeyboardIntroduction(
             app, expectedName: ownedFolder, acknowledged: &keyboardIntroductionAcknowledged
         )
-        let endEditingSnapshots = try nativeFolderSnapshots(app)
-        try check(files.count == 1 && inlineNames.count == 1
-                  && inlineNames.element.isEnabled && inlineNames.element.isHittable
-                  && inlineNames.element.value as? String == ownedFolder
-                  && Self.nativeFolderEditorFrame(in: endEditingSnapshots.picker,
-                                                   applicationSnapshot: endEditingSnapshots.application,
-                                                   expectedName: ownedFolder,
-                                                   localTitle: localTitle,
-                                                   keyboardRequired: false) == inlineNames.element.frame,
-                  app: app, "Native folder editor is not ready for explicit end-editing")
+        let initialEditorSnapshots = try nativeFolderSnapshots(app)
+        if Self.nativeFolderEditorFrame(in: initialEditorSnapshots.picker,
+                                        applicationSnapshot: initialEditorSnapshots.application,
+                                        expectedName: ownedFolder, localTitle: localTitle) == nil {
+            // Files can dismiss the keyboard during the long text observation.
+            // A blank-grid tap then only restores focus, so restore it first.
+            try check(files.count == 1 && inlineNames.count == 1
+                      && inlineNames.element.isEnabled && inlineNames.element.isHittable
+                      && inlineNames.element.value as? String == ownedFolder,
+                      app: app, "Native folder editor is unavailable for focus restoration")
+            inlineNames.element.tap()
+            try await wait("Native folder editor did not restore keyboard focus", app: app,
+                           timeout: textCompletionTimeout) {
+                guard app.state == .runningForeground,
+                      let snapshots = try? self.nativeFolderSnapshots(app) else { return false }
+                return Self.nativeFolderEditorFrame(in: snapshots.picker,
+                                                     applicationSnapshot: snapshots.application,
+                                                     expectedName: ownedFolder, localTitle: localTitle) != nil
+            }
+        }
         let beforeBlankSnapshots = try nativeFolderSnapshots(app)
         guard let before = nativeFolderBlankPoint(in: beforeBlankSnapshots.picker,
                                                   applicationSnapshot: beforeBlankSnapshots.application,
-                                                  ownedFolder: ownedFolder, localTitle: localTitle,
-                                                  keyboardRequired: false) else {
+                                                  ownedFolder: ownedFolder, localTitle: localTitle) else {
             capture(app, "Native folder has no verified blank grid area")
             throw BatchTestFailure(message: "Native folder has no verified blank grid area")
         }
@@ -1124,8 +1133,7 @@ final class BatchImportUITests: XCTestCase {
         let currentBlankSnapshots = try nativeFolderSnapshots(app)
         guard let current = nativeFolderBlankPoint(in: currentBlankSnapshots.picker,
                                                    applicationSnapshot: currentBlankSnapshots.application,
-                                                   ownedFolder: ownedFolder, localTitle: localTitle,
-                                                   keyboardRequired: false),
+                                                   ownedFolder: ownedFolder, localTitle: localTitle),
               current.point == before.point, current.normalized == before.normalized,
               files.count == 1 && inlineNames.count == 1
                 && inlineNames.element.isEnabled && inlineNames.element.isHittable
@@ -1133,6 +1141,14 @@ final class BatchImportUITests: XCTestCase {
             throw BatchTestFailure(message: "Native folder blank grid area changed before end-editing")
         }
         files.element.coordinate(withNormalizedOffset: current.normalized).tap()
+        try await wait("Native folder rename did not commit to the exact owned destination", app: app,
+                       timeout: textCompletionTimeout) {
+            guard app.state == .runningForeground,
+                  inlineNames.count == 0,
+                  navigation.count == 1 else { return false }
+            return self.isRecoveryFolder(ownedFolder, navigation: navigation.element)
+                || directory.count == 1
+        }
     }
 
     func testNativeSaveSeedsBothSyntheticOriginals() async throws {
