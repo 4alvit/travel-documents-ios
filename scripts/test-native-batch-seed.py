@@ -1162,7 +1162,7 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
                    UI.index("    private func createNativeEmptyFilesFolder(")]
         self.assertIn("createNativeEmptyFilesFolder(app, picker: picker, ownedFolder: ownedFolder)", batch)
         self.assertNotIn("textCompletionTimeout", batch)
-        self.assertEqual(UI.count("timeout: textCompletionTimeout"), 1)
+        self.assertEqual(UI.count("timeout: textCompletionTimeout"), 3)
         self.assertIn("textCompletionTimeout: Duration = .seconds(15)", UI)
         self.assertIn("timeout: Duration = .seconds(15)", UI)
 
@@ -1173,7 +1173,9 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
         self.assertEqual(helper.count("Self.observeNativeFolderTextCompletion("), 1)
         self.assertLess(helper.index("inlineNames.element.typeText(ownedFolder)"), helper.index("Self.observeNativeFolderTextCompletion("))
         after = helper.split("Self.observeNativeFolderTextCompletion(", 1)[1]
-        self.assertIn("let endEditingSnapshots = try nativeFolderSnapshots(app)", after)
+        self.assertIn("let initialEditorSnapshots = try nativeFolderSnapshots(app)", after)
+        self.assertIn("inlineNames.element.tap()", after)
+        self.assertIn("Native folder rename did not commit to the exact owned destination", after)
         self.assertIn("inlineNames.element.value as? String == ownedFolder", after)
         self.assertEqual(helper.count("files.element.coordinate(withNormalizedOffset: current.normalized).tap()"), 1)
         self.assertNotIn("save.tap()", helper)

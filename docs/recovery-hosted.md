@@ -331,9 +331,20 @@ the host's complete backup metadata and original-byte verification before reset.
 After the prepare case passes and its process group closes, the host adopts
 exactly one native-created leaf. The pre-boot absence proof, no-follow ancestor
 and inode checks, and complete empty-directory check must all pass before export.
-Recovery does not create a provider directory on the host, fall back to host
-creation, retry the UI action or prepare backup bytes. The three cases, 180-second
-prepare allowance, global work deadline and cleanup reserve are unchanged.
+The prepare fixture must observe the editor disappear and the exact owned
+folder open or appear as a named cell before it terminates. When the long text
+observation allowed Files to dismiss the keyboard, the fixture first taps the
+live inline editor once to restore keyboard focus, then performs the existing
+single validated blank-grid end-editing tap. Without that focus the tap can
+only re-open the keyboard and the rename never commits. A local reproduction
+observed the exact folder on disk about 0.5 seconds after the focused tap. The
+failed hosted Intel run stopped with the editor still focused and no exact
+folder in the host scan. Recovery does not create a provider directory on the
+host, fall back to host creation, retry the UI action or prepare backup bytes.
+The three cases, 180-second prepare allowance, global work deadline and cleanup
+reserve are unchanged. The receipt pin checks read the complete receipt up to
+the same 32 MiB sidecar cap instead of the one-megabyte JSON default, so a
+larger valid receipt does not fail restore authorization.
 
 Run 41771491849 failed when native Files could not resolve the selected backup
 bookmark and returned no usable URL. This boundary precedes application restore;

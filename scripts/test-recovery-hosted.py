@@ -2767,6 +2767,16 @@ class BoundaryTests(unittest.TestCase):
                 self.assertEqual(r.report['attempts']['native-files-adopt'],1)
         self.root=base
 
+    def test_snapshot_pin_reads_valid_receipt_larger_than_one_megabyte(self):
+        r,provider=self.files_runner()
+        r.report['padding']='x'*(2*hosted.core.MIB)
+        pin='a'*64
+        with patch.object(r,'comparator',return_value={'stage':'snapshot','manifest_sha256':pin}), \
+             patch.object(r,'snapshot_valid'):
+            r.take_snapshot('library')
+        self.assertEqual(r.before_pin,pin)
+        self.assertGreater((r.out/'receipt.json').stat().st_size,hosted.core.MIB)
+
     def test_native_create_flag_is_prepare_only_and_restores_inherited_environment(self):
         r,provider=self.files_runner();r.prepare_files_ui_baseline()
         r.host['developer_dir']='/Applications/Controlled.app/Contents/Developer'
