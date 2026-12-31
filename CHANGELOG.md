@@ -7,6 +7,23 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 The history before 0.1.2 is in [RELEASE_NOTES.md](RELEASE_NOTES.md) and in each
 GitHub release.
 
+## [0.1.3] - Unreleased
+
+### Changed
+
+- fix(recovery): allow the hosted recovery job on the schedule event (#147)
+- ci: render the toolkit pin at 6b70855d (#145)
+- ci: render the toolkit pin at 4b3bddac (#144)
+- ci: render the toolkit pin at 1848c1ca (#143)
+
+### Upgrade
+
+TODO(release-owner)
+
+### Security
+
+TODO(release-owner)
+
 ## [0.1.2] - 2026-12-22
 
 ### Changed
