@@ -1122,25 +1122,30 @@ final class BatchImportUITests: XCTestCase {
                                                      expectedName: ownedFolder, localTitle: localTitle) != nil
             }
         }
-        let beforeBlankSnapshots = try nativeFolderSnapshots(app)
-        guard let before = nativeFolderBlankPoint(in: beforeBlankSnapshots.picker,
-                                                  applicationSnapshot: beforeBlankSnapshots.application,
-                                                  ownedFolder: ownedFolder, localTitle: localTitle) else {
-            capture(app, "Native folder has no verified blank grid area")
-            throw BatchTestFailure(message: "Native folder has no verified blank grid area")
+        // The focused editor can swallow a blank-grid tap and the hosted
+        // simulator does not deliver taps to the remote keyboard, so commit
+        // through the same text-input channel that typed the owned name.
+        let beforeDoneSnapshots = try nativeFolderSnapshots(app)
+        guard let editorFrame = Self.nativeFolderEditorFrame(
+            in: beforeDoneSnapshots.picker, applicationSnapshot: beforeDoneSnapshots.application,
+            expectedName: ownedFolder, localTitle: localTitle),
+              files.count == 1 && inlineNames.count == 1
+                && inlineNames.element.isEnabled && inlineNames.element.isHittable
+                && inlineNames.element.frame == editorFrame
+                && inlineNames.element.value as? String == ownedFolder else {
+            throw BatchTestFailure(message: "Native folder editor is not ready for keyboard commit")
         }
-        capture(app, "Native folder exact name before the single blank-grid end-editing tap")
-        let currentBlankSnapshots = try nativeFolderSnapshots(app)
-        guard let current = nativeFolderBlankPoint(in: currentBlankSnapshots.picker,
-                                                   applicationSnapshot: currentBlankSnapshots.application,
-                                                   ownedFolder: ownedFolder, localTitle: localTitle),
-              current.point == before.point, current.normalized == before.normalized,
+        capture(app, "Native folder exact name before the single return-key commit")
+        let currentDoneSnapshots = try nativeFolderSnapshots(app)
+        guard Self.nativeFolderEditorFrame(
+            in: currentDoneSnapshots.picker, applicationSnapshot: currentDoneSnapshots.application,
+            expectedName: ownedFolder, localTitle: localTitle) == editorFrame,
               files.count == 1 && inlineNames.count == 1
                 && inlineNames.element.isEnabled && inlineNames.element.isHittable
                 && inlineNames.element.value as? String == ownedFolder else {
-            throw BatchTestFailure(message: "Native folder blank grid area changed before end-editing")
+            throw BatchTestFailure(message: "Native folder editor changed before return-key commit")
         }
-        files.element.coordinate(withNormalizedOffset: current.normalized).tap()
+        inlineNames.element.typeText("\n")
         try await wait("Native folder rename did not commit to the exact owned destination", app: app,
                        timeout: textCompletionTimeout) {
             guard app.state == .runningForeground,

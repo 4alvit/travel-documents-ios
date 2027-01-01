@@ -714,7 +714,7 @@ class FolderDirectTests(unittest.TestCase):
 
     def test_editing_checks_keep_live_editor_actions_and_normal_navigation_hittability(self):
         case = native_folder_execution()
-        self.assertEqual(case.count("Self.nativeFolderEditorFrame("), 3)
+        self.assertEqual(case.count("Self.nativeFolderEditorFrame("), 5)
         self.assertIn("in: snapshots.picker, applicationSnapshot: snapshots.application", case)
         self.assertIn('expectedName: "untitled folder"', case)
         self.assertIn("expectedName: ownedFolder", case)
@@ -737,7 +737,7 @@ class FolderDirectTests(unittest.TestCase):
         self.assertNotIn("scopedPickers", pretype)
         self.assertNotIn(".tap()", pretype)
         self.assertNotIn("sleep", pretype)
-        end = case[case.index("let initialEditorSnapshots = try nativeFolderSnapshots(app)"):case.index("guard let before = nativeFolderBlankPoint")]
+        end = case[case.index("let initialEditorSnapshots = try nativeFolderSnapshots(app)"):case.index("let beforeDoneSnapshots")]
         self.assertIn("in: initialEditorSnapshots.picker", end)
         self.assertIn("applicationSnapshot: initialEditorSnapshots.application", end)
         self.assertIn("try check(files.count == 1 && inlineNames.count == 1", end)
@@ -875,13 +875,15 @@ class FolderDirectTests(unittest.TestCase):
     def test_exact_name_and_single_rename_request_precede_host_handoff(self):
         case = native_folder_execution()
         self.assertIn("inlineNames.element.value as? String == ownedFolder", case)
-        self.assertEqual(case.count("nativeFolderBlankPoint(in:"), 2)
-        for name in ["beforeBlankSnapshots", "currentBlankSnapshots"]:
+        self.assertEqual(case.count("nativeFolderBlankPoint(in:"), 0)
+        for name in ["beforeDoneSnapshots", "currentDoneSnapshots"]:
             self.assertIn(name + " = try nativeFolderSnapshots(app)", case)
             self.assertIn("in: " + name + ".picker", case)
             self.assertIn("applicationSnapshot: " + name + ".application", case)
-        self.assertIn("current.point == before.point, current.normalized == before.normalized", case)
-        self.assertEqual(case.count("files.element.coordinate(withNormalizedOffset: current.normalized).tap()"), 1)
+        self.assertEqual(case.count('inlineNames.element.typeText("\\n")'), 1)
+        self.assertNotIn("app.keyboards", case)
+        self.assertEqual(case.count("done.element"), 0)
+        self.assertEqual(case.count("files.element.coordinate("), 0)
         self.assertIn("defer { app.terminate() }", case)
         self.assertIn("app.state == .notRunning", case)
         self.assertIn('capture(app, "Native folder rename requested; host empty-folder verification pending")', case)
@@ -890,7 +892,7 @@ class FolderDirectTests(unittest.TestCase):
 
     def test_post_rename_handoff_checks_no_save_and_stops_before_host_proof(self):
         case = native_folder_execution()
-        request = "files.element.coordinate(withNormalizedOffset: current.normalized).tap()"
+        request = 'inlineNames.element.typeText("\\n")'
         self.assertEqual(case.count(request), 1)
         after_tap = case[case.index(request) + len(request):]
         commit = 'try await wait("Native folder rename did not commit to the exact owned destination", app: app,'
