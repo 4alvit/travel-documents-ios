@@ -880,11 +880,9 @@ class FolderDirectTests(unittest.TestCase):
             self.assertIn(name + " = try nativeFolderSnapshots(app)", case)
             self.assertIn("in: " + name + ".picker", case)
             self.assertIn("applicationSnapshot: " + name + ".application", case)
-        self.assertIn('app.keyboards.count == 1', case)
-        self.assertIn('app.keyboards.buttons.matching(identifier: "Done")', case)
-        self.assertIn("done.count == 1", case)
-        self.assertIn("done.element.isEnabled, done.element.isHittable", case)
-        self.assertEqual(case.count("done.element.tap()"), 1)
+        self.assertEqual(case.count('inlineNames.element.typeText("\\n")'), 1)
+        self.assertNotIn("app.keyboards", case)
+        self.assertEqual(case.count("done.element"), 0)
         self.assertEqual(case.count("files.element.coordinate("), 0)
         self.assertIn("defer { app.terminate() }", case)
         self.assertIn("app.state == .notRunning", case)
@@ -894,7 +892,7 @@ class FolderDirectTests(unittest.TestCase):
 
     def test_post_rename_handoff_checks_no_save_and_stops_before_host_proof(self):
         case = native_folder_execution()
-        request = "done.element.tap()"
+        request = 'inlineNames.element.typeText("\\n")'
         self.assertEqual(case.count(request), 1)
         after_tap = case[case.index(request) + len(request):]
         commit = 'try await wait("Native folder rename did not commit to the exact owned destination", app: app,'

@@ -1122,8 +1122,9 @@ final class BatchImportUITests: XCTestCase {
                                                      expectedName: ownedFolder, localTitle: localTitle) != nil
             }
         }
-        // The focused editor can swallow a blank-grid tap, so commit with the
-        // keyboard's own Done key instead.
+        // The focused editor can swallow a blank-grid tap and the hosted
+        // simulator does not deliver taps to the remote keyboard, so commit
+        // through the same text-input channel that typed the owned name.
         let beforeDoneSnapshots = try nativeFolderSnapshots(app)
         guard let editorFrame = Self.nativeFolderEditorFrame(
             in: beforeDoneSnapshots.picker, applicationSnapshot: beforeDoneSnapshots.application,
@@ -1134,25 +1135,17 @@ final class BatchImportUITests: XCTestCase {
                 && inlineNames.element.value as? String == ownedFolder else {
             throw BatchTestFailure(message: "Native folder editor is not ready for keyboard commit")
         }
-        let done = app.keyboards.buttons.matching(identifier: "Done")
-        guard app.keyboards.count == 1, done.count == 1,
-              done.element.isEnabled, done.element.isHittable else {
-            capture(app, "Native folder keyboard has no unique Done action")
-            throw BatchTestFailure(message: "Native folder keyboard has no unique Done action")
-        }
-        capture(app, "Native folder exact name before the single keyboard Done tap")
+        capture(app, "Native folder exact name before the single return-key commit")
         let currentDoneSnapshots = try nativeFolderSnapshots(app)
         guard Self.nativeFolderEditorFrame(
             in: currentDoneSnapshots.picker, applicationSnapshot: currentDoneSnapshots.application,
             expectedName: ownedFolder, localTitle: localTitle) == editorFrame,
               files.count == 1 && inlineNames.count == 1
                 && inlineNames.element.isEnabled && inlineNames.element.isHittable
-                && inlineNames.element.value as? String == ownedFolder,
-              app.keyboards.count == 1, done.count == 1,
-              done.element.isEnabled, done.element.isHittable else {
-            throw BatchTestFailure(message: "Native folder keyboard Done target changed before end-editing")
+                && inlineNames.element.value as? String == ownedFolder else {
+            throw BatchTestFailure(message: "Native folder editor changed before return-key commit")
         }
-        done.element.tap()
+        inlineNames.element.typeText("\n")
         try await wait("Native folder rename did not commit to the exact owned destination", app: app,
                        timeout: textCompletionTimeout) {
             guard app.state == .runningForeground,

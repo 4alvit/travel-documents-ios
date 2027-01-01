@@ -345,13 +345,14 @@ class SeedGuards(unittest.TestCase):
         self.assertIn("defer { app.terminate() }",recovery)
         # Native editing belongs to the shared helper; launch, no-export proof,
         # and termination belong to each caller after that helper returns.
-        for action in ("more.element.tap()","newFolder.element.tap()","done.element.tap()"):
+        commit='inlineNames.element.typeText("\\n")'
+        for action in ("more.element.tap()","newFolder.element.tap()",commit):
             self.assertEqual(helper.count(action),1)
-        after_edit=helper.split("done.element.tap()",1)[1]
+        after_edit=helper.split(commit,1)[1]
         self.assertNotIn("remainingEditors",after_edit)
         self.assertNotIn("directory.element.tap()",after_edit)
         actions=[helper.index(action) for action in ("more.element.tap()","newFolder.element.tap()",
-                  "inlineNames.element.typeText(ownedFolder)","done.element.tap()")]
+                  "inlineNames.element.typeText(ownedFolder)",commit)]
         self.assertEqual(actions,sorted(actions))
         for forbidden in ('buttons["Save"]','save.tap()','createDirectory','write(','removeItem','app.launch(','app.terminate()'):
             self.assertNotIn(forbidden,helper)
@@ -362,8 +363,8 @@ class SeedGuards(unittest.TestCase):
             self.assertIn(name + " = try nativeFolderSnapshots(app)",helper)
             self.assertIn("in: " + name + ".picker",helper)
             self.assertIn("applicationSnapshot: " + name + ".application",helper)
-        self.assertIn('app.keyboards.buttons.matching(identifier: "Done")',helper)
-        self.assertIn("done.count == 1",helper)
+        self.assertNotIn("app.keyboards",helper)
+        self.assertNotIn("done.element",helper)
         self.assertIn("inlineNames.element.value as? String == ownedFolder",helper)
         self.assertEqual(helper.count('press(forDuration'),1)
         self.assertIn('created.element.press(forDuration: 1)',helper)
@@ -1177,7 +1178,7 @@ class NativeFolderTextCompletionTests(unittest.TestCase):
         self.assertIn("inlineNames.element.tap()", after)
         self.assertIn("Native folder rename did not commit to the exact owned destination", after)
         self.assertIn("inlineNames.element.value as? String == ownedFolder", after)
-        self.assertEqual(helper.count("done.element.tap()"), 1)
+        self.assertEqual(helper.count('inlineNames.element.typeText("\\n")'), 1)
         self.assertEqual(helper.count("files.element.coordinate("), 0)
         self.assertNotIn("save.tap()", helper)
         integration = helper.split("var textTrace = NativeFolderTextTrace()", 1)[1].split("        try await acknowledgeNativeFolderKeyboardIntroduction(", 1)[0]

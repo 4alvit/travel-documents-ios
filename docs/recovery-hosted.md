@@ -335,10 +335,12 @@ The prepare fixture must observe the editor disappear and the exact owned
 folder open or appear as a named cell before it terminates. When the long text
 observation allowed Files to dismiss the keyboard, the fixture first taps the
 live inline editor once to restore keyboard focus. It then commits the rename
-with one tap on the keyboard's own Done key, because a blank-grid tap can be
-swallowed while the editor is focused. A local reproduction observed the exact
-folder on disk about 0.5 seconds after the focused tap. The failed hosted Intel
-run stopped with the editor still focused and no exact folder in the host scan. Recovery does not create a provider directory on the
+with one return-key text input through the same channel that typed the owned
+name, because a blank-grid tap can be swallowed while the editor is focused
+and the hosted simulator does not deliver taps to its remote keyboard. A local
+reproduction observed the exact folder on disk about 0.5 seconds after the
+commit. The failed hosted Intel run stopped with the editor still focused and
+no exact folder in the host scan. Recovery does not create a provider directory on the
 host, fall back to host creation, retry the UI action or prepare backup bytes.
 The three cases, 180-second prepare allowance, global work deadline and cleanup
 reserve are unchanged. The receipt pin checks read the complete receipt up to
@@ -1127,7 +1129,7 @@ visible editor geometry remain required. An empty value, the selected default
 name, or a strict prefix is pending; only the complete owned UUID name succeeds.
 Unexpected text, lost ownership, cancellation and results returned at or after
 the original deadline fail closed. No second typing action, clearing, paste or
-retry is performed. Existing live end-editing checks, the single keyboard Done tap,
+retry is performed. Existing live end-editing checks, the single return-key commit,
 no-Save rule, fixture shutdown and host exact empty-folder proof are unchanged.
 
 A retained text attachment records the first eight observations, total count,
